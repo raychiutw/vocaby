@@ -7,7 +7,9 @@
 #   permissions: {"contents":"read"}
 #   env KEY: value           workflow／job／步驟層 env
 #   job ID                   之後依序是 job 的 runs-on／environment／if／uses／步驟
-#   step: 名稱 / if: / uses: / with KEY: value / run 的每一行(去掉 YAML 縮排,保留 shell 縮排)
+#   step: 名稱 / if: / uses: / with KEY: value / env KEY: value
+# run 的內容不在這裡:由共用守門的 `scripts/workflow-guards.rb <檔> --print-commands` 提供(去掉 shell 註解的實際指令,行尾註解也不算),
+# 兩者合在一起才是 check-*-workflow.sh 的 need／forbid 比對對象。
 require "yaml"
 require "json"
 
@@ -39,7 +41,6 @@ out << "permissions: #{doc['permissions'].to_json}"
     out << "uses: #{s['uses']}" if s.key?("uses")
     (s["with"].is_a?(Hash) ? s["with"] : {}).each { |k, v| out << "with #{k}: #{v}" }
     (s["env"] || {}).each { |k, v| out << "env #{k}: #{v}" }
-    s["run"].to_s.each_line { |l| out << l.chomp unless l.strip.empty? || l.strip.start_with?("#") }
   end
 end
 puts out

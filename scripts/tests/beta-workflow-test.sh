@@ -14,8 +14,8 @@ check() { sh scripts/check-beta-workflow.sh "$1"; }
 
 expect_ok "目前的 Beta workflow 通過" check "$wf"
 
-mutate() { name="$1"; script="$2"; sed "$script" "$wf" > "$work/m.yml"
-  if cmp -s "$wf" "$work/m.yml"; then bad "mutation 沒有改到任何東西:$name"; return; fi
+. scripts/tests/mutation-helper.sh
+mutate() { name="$1"; script="$2"; sed_mutation "mutation:$name" "$script" "$wf" "$work/m.yml" || return 0
   if ! ruby -ryaml -e 'YAML.safe_load(File.read(ARGV[0]))' "$work/m.yml" 2>/dev/null; then bad "mutation 不是合法 YAML(紅燈會是假的):$name"; return; fi
   expect_fail "mutation:$name" check "$work/m.yml"; }
 
@@ -82,8 +82,14 @@ grep -v 'scripts/scan-archive-identity.sh "\$archive_path" beta' "$wf" > "$work/
 printf '%s\n' '          scripts/scan-archive-identity.sh "$archive_path" beta' >> "$work/late.yml"
 expect_fail "mutation:掃描排在匯出之後" check "$work/late.yml"
 
+# 掃描步驟加 if: false 就會被略過:if 只有允許清單放行(#1396)。
+mutate "身分掃描步驟加 if: false" 's/^      - name: 驗證 archive 身分與版本$/&\
+        if: false/'
+# 必要指令不認行尾註解(#1396)
+mutate "身分掃描只出現在行尾註解" 's/^\( *\)scripts\/scan-archive-identity\.sh \(.*\)$/\1true # scripts\/scan-archive-identity.sh \2/'
+
 # 四條結構式不變式與繞過變體(共用清單,來源 purrdr.ios;守門實作 scripts/workflow-guards.rb)
-guard_only() { ruby scripts/workflow-guards.rb "$1" --group vocaby-testflight-beta --tolerate-step '取回先前的 archive(重跑時)'; }
+guard_only() { ruby scripts/workflow-guards.rb "$1" --group vocaby-testflight-beta --tolerate-step '取回先前的 archive(重跑時)' --allowed-if scripts/workflow-tolerated/beta-if.tsv; }
 . scripts/tests/workflow-guard-mutations.sh
 workflow_guard_mutations
 

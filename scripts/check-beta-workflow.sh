@@ -5,9 +5,11 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/testflight-beta.yml}"
 fail=0
-# 所有 need／forbid 比對的是解析後的內容(scripts/workflow-text.rb),註解不算、不靠縮排。
-text="$(mktemp)"; trap 'rm -f "$text"' EXIT
-ruby scripts/workflow-text.rb "$file" > "$text" || { echo "$file 解析失敗" >&2; exit 1; }
+# 所有 need／forbid 比對的是解析後的內容:結構(scripts/workflow-text.rb)加 run 步驟實際會執行的指令(workflow-guards.rb --print-commands,
+# 去掉 shell 註解,行尾註解也不算);不靠縮排。
+text="$(mktemp)"; cmds="$(mktemp)"; trap 'rm -f "$text" "$cmds"' EXIT
+ruby scripts/workflow-guards.rb "$file" --print-commands > "$cmds" || { echo "$file 解析失敗" >&2; exit 1; }
+{ ruby scripts/workflow-text.rb "$file" && cat "$cmds"; } > "$text" || { echo "$file 解析失敗" >&2; exit 1; }
 need() { # 說明 pattern
   if ! grep -qE -- "$2" "$text"; then echo "$file 缺少:$1" >&2; fail=1; fi
 }

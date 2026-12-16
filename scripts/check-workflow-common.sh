@@ -40,7 +40,7 @@ common_checks() {
   fi
   # 四條結構式不變式(共用實作 scripts/workflow-guards.rb:鎖 commit、不容錯、機密位置、concurrency)。
   # 容錯只有「取回先前的 archive」一步放行(artifact 過期時改成重新 archive);run 內的 `||` 沒有任何允許項。
-  if ! ruby scripts/workflow-guards.rb "$file" --group "$GROUP" --tolerate-step '取回先前的 archive(重跑時)'; then fail=1; fi
+  if ! ruby scripts/workflow-guards.rb "$file" --group "$GROUP" --tolerate-step '取回先前的 archive(重跑時)' --allowed-if "scripts/workflow-tolerated/$KIND-if.tsv"; then fail=1; fi
   need "最小權限" '^permissions: \{"contents":"read"\}$'
   need "deploy 用 testflight environment" '^environment: testflight$'
   need "只在 main 上傳" "^if: .*github\\.ref == 'refs/heads/main'"
@@ -48,8 +48,8 @@ common_checks() {
 
 # 掃描必須在匯出與上傳之前。
 scan_before_export() {
-  scan_line="$(grep -nE '^[[:space:]]*scripts/scan-archive-identity\.sh ' "$text" | head -1 | cut -d: -f1 || true)"
-  export_line="$(grep -nE '^[[:space:]]*export_with_retry (check|upload) ' "$text" | head -1 | cut -d: -f1 || true)"
+  scan_line="$(grep -nE '^[[:space:]]*scripts/scan-archive-identity\.sh ' "$cmds" | head -1 | cut -d: -f1 || true)"
+  export_line="$(grep -nE '^[[:space:]]*export_with_retry (check|upload) ' "$cmds" | head -1 | cut -d: -f1 || true)"
   if [ -z "$scan_line" ] || [ -z "$export_line" ] || [ "$scan_line" -ge "$export_line" ]; then
     echo "$file:身分掃描要排在匯出與上傳之前" >&2
     fail=1
