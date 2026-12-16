@@ -12,13 +12,9 @@ need() { # 說明 pattern
 forbid() { # 說明 pattern(略過註解行)
   if grep -vE '^[[:space:]]*#' "$file" | grep -qE -- "$2"; then echo "$file 不可以有:$1" >&2; fail=1; fi
 }
-# 容錯允許清單(理由同 Beta:沿用的 archive 取不到就重新 archive)。
-TOLERANT_STEPS='取回先前的 archive(重跑時)'
+KIND=production
 . scripts/check-workflow-common.sh
 
-need "workflow_dispatch 手動觸發" '^  workflow_dispatch:'
-forbid "push／pull_request／schedule 自動觸發" '^  (push|pull_request|schedule|workflow_run|workflow_call):'
-need "自己的 concurrency group" '^  group: vocaby-testflight-production$'
 forbid "Beta 識別(Vocaby Beta scheme、Beta 設定、.beta、vocaby-beta,ADR-0035)" '[Bb]eta'
 need "正式 App 的 scheme" '-scheme Vocaby \\'
 need "Release 設定" '-configuration Release'
@@ -26,8 +22,8 @@ forbid "Debug 設定" '-configuration Debug'
 need "正式 bundle id 取自 Release 設定" 'bundle_id="\$\(scripts/app-environment\.sh get VOCABY_BUNDLE_ID Release\)"'
 need "正式 App Group 取自 Release 設定" 'app_group_expected="\$\(scripts/app-environment\.sh get VOCABY_APP_GROUP Release\)"'
 need "身分掃描用 production 模式" 'scripts/scan-archive-identity\.sh "\$archive_path" production$'
-need "App Group 檢查用正式值" '\$app_group" != "\$app_group_expected"'
-need "Widget 的 App Group 也要檢查" '\$widget_group" != "\$app_group_expected"'
+need "App Group 檢查用該環境的值" '\$found" != "\$app_group_expected"'
+need "App 與 Widget 的 App Group 都要檢查" 'for found in "\$app_group" "\$widget_group"'
 need "TestFlight 等待指向正式 bundle id" '--bundle-id "\$bundle_id"'
 forbid "TestFlight 等待指向別的 bundle id" '--bundle-id [^"]'
 need "發版前檢查" 'scripts/production-preflight\.sh'

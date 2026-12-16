@@ -1,9 +1,10 @@
 #!/bin/sh
 # 兩支 TestFlight workflow(Beta、正式)共用的結構守門,由 check-beta-workflow.sh 與 check-production-workflow.sh 以 `.` 引入。
-# 呼叫端先設 file、fail=0,並定義 need／forbid(forbid 會略過註解行)。
+# 呼叫端先設 file、KIND(beta|production)、fail=0,並定義 need／forbid(forbid 會略過註解行)。
+# 1、2、3、4 由 scripts/check-workflow-structure.rb 以解析後的 YAML 結構檢查(不靠固定縮排);這裡是其餘的文字層檢查。
 # 這些都是「少了就會讓上架版出事,或讓 build 悄悄用錯東西」的不變式:
 #   1. 每個 job 都建 github.sha:checkout 不得指定 ref(Re-run 只會跑同一個 commit)。
-#   2. 關鍵步驟不得容錯:禁止 continue-on-error 與 `|| true`／`|| :`;例外只能是允許清單裡的步驟(呼叫端的 TOLERANT_STEPS,每項附理由)。
+#   2. 關鍵步驟不得容錯:run 內任何 `||`、`set +e`、continue-on-error(任何值)一律禁止,例外只在 scripts/check-workflow-structure.rb 的允許清單(附理由)。
 #   3. 機密(secrets.*)只放在用到它的那一步的 env,不放 workflow 或 job 層。
 #   4. concurrency 不取消進行中的上傳(cancel-in-progress: false)。
 #   5. 身分(bundle id、App Group)不寫死,只能從建置設定取。
@@ -11,11 +12,6 @@
 #   7. 比對 git diff 一律 --no-renames(改名不能讓「只差文件」的判斷漏掉舊路徑)。
 
 common_checks() {
-  need "最小權限" '^  contents: read'
-  need "不取消進行中的上傳" '^  cancel-in-progress: false'
-  forbid "取消進行中的上傳" 'cancel-in-progress: true'
-  need "使用 testflight environment(部署分支限定 main)" '^    environment: testflight'
-  need "只在 main 上傳" "github\\.ref == 'refs/heads/main'"
   need "build 號用 GITHUB_RUN_ID" 'CURRENT_PROJECT_VERSION="\$GITHUB_RUN_ID"'
   need "PR 的 CI 沒過先跑 ci.yml" 'uses: \./\.github/workflows/ci\.yml'
   need "取合併 commit 的第二個 parent(PR head)" 'parents\[1\]\.sha'
@@ -35,9 +31,6 @@ common_checks() {
   need "身分取自建置設定" 'scripts/app-environment\.sh get VOCABY_BUNDLE_ID '
   need "App Group 取自建置設定" 'scripts/app-environment\.sh get VOCABY_APP_GROUP '
   forbid "寫死的 bundle id 或 App Group(身分只在 Config/*.xcconfig)" 'com\.raychiutw|group\.com\.'
-  forbid "checkout 指定 ref(每個 job 都要建 github.sha)" '^[[:space:]]+ref:'
-  forbid "機密放在 workflow 或 job 層(只能放在用到它的那一步)" '^ {0,9}[A-Za-z_]+: \$\{\{ secrets\.'
-  need "機密在用到它的那一步(env)" '^          ASC_PRIVATE_KEY: \$\{\{ secrets\.ASC_PRIVATE_KEY \}\}'
   if grep -nE '^[^#]*git diff' "$file" | grep -qv -- '--no-renames'; then
     echo "$file 不可以有:git diff 沒有 --no-renames" >&2; fail=1
   fi
@@ -45,15 +38,8 @@ common_checks() {
   if grep -nE '^[^#]*uses: ' "$file" | grep -vE 'uses: +\./' | grep -vE '@[0-9a-f]{40}( |$)' >&2; then
     echo "$file 不可以有:沒釘 commit SHA 的 action" >&2; fail=1
   fi
-  # 容錯:continue-on-error 與 `|| true`／`|| :` 只能出現在允許清單的步驟。
-  tolerant="$(awk '
-    /^      - name: / || /^        name: / { cur = $0; sub(/^ *(- )?name: */, "", cur) }
-    /^[^#]*continue-on-error/ || /^[^#]*\|\| *(true|:)([ ;)]|$)/ { print cur }
-  ' "$file")"
-  printf '%s\n' "$tolerant" | while IFS= read -r step; do
-    [ -n "$step" ] || continue
-    printf '%s\n' "$TOLERANT_STEPS" | grep -qxF -- "$step" || { echo "$file 不可以有:步驟「$step」容錯(continue-on-error 或 || true)" >&2; exit 1; }
-  done || fail=1
+  # 結構式檢查(解析 YAML,不靠縮排):觸發方式、ref、容錯、機密位置、concurrency、permissions、environment。
+  if ! ruby scripts/check-workflow-structure.rb "$file" "$KIND"; then fail=1; fi
 }
 
 # 掃描必須在匯出與上傳之前。

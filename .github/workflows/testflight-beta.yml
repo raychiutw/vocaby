@@ -202,7 +202,10 @@ jobs:
           trap 'rm -f "$key_path"' EXIT
           umask 077
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
-          [ -d "$archive_path" ] || { echo "::error::找不到 archive($archive_path)"; exit 1; }
+          if [ ! -d "$archive_path" ]; then
+            echo "::error::找不到 archive($archive_path)"
+            exit 1
+          fi
 
           . scripts/export-with-retry.sh
 
@@ -230,10 +233,12 @@ jobs:
           app_group="$(group_of "$app_path")"
           widget_group="$(group_of "$app_path"/PlugIns/VocabyWidget.appex)"
           echo "app-group=$app_group widget-app-group=$widget_group"
-          if [ "$app_group" != "$beta_app_group" ] || [ "$widget_group" != "$beta_app_group" ]; then
-            echo "::error::App 或 Widget 的 App Group 不對(要 $beta_app_group);檢查 Apple Developer 的 Beta App Group,以及 App ID $beta_bundle_id 與 $beta_bundle_id.Widget 的 App Groups capability"
-            exit 1
-          fi
+          for found in "$app_group" "$widget_group"; do
+            if [ "$found" != "$beta_app_group" ]; then
+              echo "::error::App 或 Widget 的 App Group 不對(要 $beta_app_group);檢查 Apple Developer 的 Beta App Group,以及 App ID $beta_bundle_id 與 $beta_bundle_id.Widget 的 App Groups capability"
+              exit 1
+            fi
+          done
 
           upload_options="$RUNNER_TEMP/ExportOptions.plist"
           cp .github/ExportOptions.plist "$upload_options"
