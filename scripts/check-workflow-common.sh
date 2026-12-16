@@ -46,12 +46,18 @@ common_checks() {
   need "只在 main 上傳" "^if: .*github\\.ref == 'refs/heads/main'"
 }
 
-# 掃描必須在匯出與上傳之前。
+# 掃描必須在匯出與上傳之前:讀 --print-commands-json,以「步驟序號」比先後(同一步內的寫法順序不算,掃描與匯出放同一步一律失敗)。
 scan_before_export() {
-  scan_line="$(grep -nE '^[[:space:]]*scripts/scan-archive-identity\.sh ' "$cmds" | head -1 | cut -d: -f1 || true)"
-  export_line="$(grep -nE '^[[:space:]]*export_with_retry (check|upload) ' "$cmds" | head -1 | cut -d: -f1 || true)"
-  if [ -z "$scan_line" ] || [ -z "$export_line" ] || [ "$scan_line" -ge "$export_line" ]; then
-    echo "$file:身分掃描要排在匯出與上傳之前" >&2
+  if ! ruby -rjson -e '
+    jobs = JSON.parse(ARGV[0])["jobs"]
+    ok = jobs.values.any? do |list|
+      scan = list.index { |s| s["commands"].to_s =~ /^\s*scripts\/scan-archive-identity\.sh / }
+      exp = list.index { |s| s["commands"].to_s =~ /^\s*export_with_retry (check|upload) / }
+      scan && exp && scan < exp
+    end
+    exit(ok ? 0 : 1)
+  ' "$(ruby scripts/workflow-guards.rb "$file" --print-commands-json)"; then
+    echo "$file:身分掃描要排在匯出與上傳之前(以步驟序號判斷,同一步內不算)" >&2
     fail=1
   fi
 }

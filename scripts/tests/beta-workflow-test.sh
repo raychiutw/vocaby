@@ -77,10 +77,25 @@ mutate "archive 保留太久" 's/retention-days: 2/retention-days: 90/'
 mutate "拿掉 TestFlight 等待" 's/tools\/wait_for_testflight\.rb/true/'
 mutate "拿掉 dSYM 保留" 's/actions\/upload-artifact@/actions\/noop@/'
 
-# 掃描排在匯出之後也要擋
-grep -v 'scripts/scan-archive-identity.sh "\$archive_path" beta' "$wf" > "$work/late.yml"
-printf '%s\n' '          scripts/scan-archive-identity.sh "$archive_path" beta' >> "$work/late.yml"
-expect_fail "mutation:掃描排在匯出之後" check "$work/late.yml"
+# 掃描排在匯出之後也要擋:以步驟序號判斷,所以(1)掃描移到後面的步驟、(2)掃描與匯出放同一步但掃描在後,都要紅。
+moved() { # 說明 ruby 程式(d 是整份 workflow;scan_step 是掃描所在步驟、export_step 是匯出步驟)
+  ruby -ryaml -e '
+    d = YAML.safe_load(File.read(ARGV[0]))
+    steps = d["jobs"].values.flat_map { |j| j["steps"] || [] }
+    scan_step = steps.find { |s| s["run"].to_s =~ /^\s*scripts\/scan-archive-identity\.sh / }
+    export_step = steps.find { |s| s["run"].to_s =~ /^\s*export_with_retry (check|upload) / }
+    last_step = steps.last
+    ls = scan_step["run"].lines
+    at = ls.index { |l| l =~ /^\s*scripts\/scan-archive-identity\.sh / }
+    scan_line = ls.delete_at(at)
+    scan_step["run"] = ls.join
+    eval(ARGV[2])
+    File.write(ARGV[1], d.to_yaml)' "$wf" "$work/moved.yml" "$1" || { bad "mutation 產生失敗:$2"; return; }
+  expect_fail "mutation:$2" check "$work/moved.yml"
+}
+moved 'last_step["run"] = last_step["run"].to_s + "\n" + scan_line' "掃描移到最後一個步驟(匯出之後)"
+moved 'export_step["run"] = export_step["run"].to_s + "\n" + scan_line' "掃描與匯出同一步、掃描在匯出之後"
+moved 'export_step["run"] = scan_line + export_step["run"].to_s' "掃描與匯出同一步、掃描在前(同一步內不算先於匯出)"
 
 # 掃描步驟加 if: false 就會被略過:if 只有允許清單放行(#1396)。
 mutate "身分掃描步驟加 if: false" 's/^      - name: 驗證 archive 身分與版本$/&\
