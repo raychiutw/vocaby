@@ -5,6 +5,14 @@ on:
     branches: [main]
   push:
     branches: [main]
+  # 合併自動出 Beta 與手動出正式版時,PR 的 CI 沒過就重跑它(runner 由正式版的輸入決定;其餘情況用預設)。
+  workflow_call:
+    inputs:
+      runner:
+        description: Runner used for the tests
+        required: false
+        default: macos-26
+        type: string
 
 permissions:
   contents: read
@@ -14,11 +22,34 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  DEVELOPER_DIR: ${{ inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
 
 jobs:
+  # 發版流程的守門腳本與它們的測試(sh,不需要 macOS):workflow 結構、版本、身分、掃描、重試規則。
+  release-guards:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Run release guard tests
+        run: |
+          set -euo pipefail
+          sh scripts/app-environment.sh check-all
+          sh scripts/marketing-version.sh HEAD
+          sh scripts/check-beta-workflow.sh
+          sh scripts/check-production-workflow.sh
+          for t in scripts/tests/*-test.sh; do
+            echo "== $t"
+            bash "$t"
+          done
+
   test:
-    runs-on: macos-26
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 30
     steps:
       - name: Check out repository

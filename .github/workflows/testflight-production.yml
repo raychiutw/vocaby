@@ -1,0 +1,344 @@
+name: TestFlight（正式）
+
+# 正式 build(上架用):只有維護者手動觸發(workflow_dispatch),只能在 main,不因合併自動觸發(照 purrdr.ios #911、ADR-0026)。
+#   gh workflow run testflight-production.yml --ref main
+# 流程:preflight(版本一致、CHANGELOG 有該版段落、tag 與 Release 尚未存在)→ PR 的 CI 沒過就跑 ci.yml → archive →
+#   身分掃描(不得含任何另一顆 App 的識別)→ 匯出上傳(逾時重試)→ 等 TestFlight 可測 → 依 CHANGELOG 建 GitHub Release v<版本>。
+#   送審仍在 App Store Connect 手動做。
+# 身分(bundle id、App Group)一律用 scripts/app-environment.sh get 從建置設定取(Release 設定),workflow 不寫死。
+# 版本號用專案的 MARKETING_VERSION(發版 PR 遞增),build 號是 GITHUB_RUN_ID。
+# 重跑(Re-run failed jobs)沿用同一次 run 存下的 archive、不重編。
+# 正式 build 有自己的 concurrency group,不與合併自動出的 build 排同一條隊。
+# 需要的 environment 與 secrets 同合併自動出 build 的那支 workflow;機密只放在用到它的那一步的 env。
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner used for this release
+        required: true
+        default: macos-26
+        type: choice
+        options:
+          - macos-26
+          - vocaby-testflight
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocaby-testflight-production
+  cancel-in-progress: false
+
+env:
+  DEVELOPER_DIR: ${{ inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
+
+jobs:
+  # 只在 main 上發正式版:從別的分支手動觸發在這裡明確失敗;版本不一致、CHANGELOG 沒寫這個版本、tag 或 Release 已存在也在這裡擋下。
+  preflight:
+    name: 發版前檢查
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.preflight.outputs.version }}
+    steps:
+      - name: 只能在 main 發正式版
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [ "$REF" != "refs/heads/main" ]; then
+            echo "::error::正式 build 只能從 main 觸發(目前是 $REF)"
+            exit 1
+          fi
+
+      # 建的是 github.sha(不指定 ref);要完整歷史與 tag 才比得出版本是否比最近的 tag 新。
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          scripts/production-preflight.sh
+          echo "version=$(scripts/marketing-version.sh HEAD)" >> "$GITHUB_OUTPUT"
+
+  # 這個 commit 的 PR(head)沒跑過成功的 CI 才在這裡跑一輪(手動觸發常常在已經測過的 main 上)。
+  check:
+    name: 確認這個 commit 的 CI 已通過
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # merge commit 的第二個 parent 是 PR 的 head;ci.yml 只在 pull_request 觸發,記的 head_sha 就是它,
+          # 所以不能用合併 commit 的 SHA 查(永遠查不到)。查不到成功的 CI 就 tested=false,下面的 test job 重跑 CI。
+          head="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')"
+          tested=false
+          if [ -n "$head" ]; then
+            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.total_count')"
+            if [ "$runs" -gt 0 ]; then tested=true; fi
+          fi
+          echo "PR head:${head:-(不是 merge commit)},CI 已通過:$tested"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: check
+    if: needs.check.outputs.tested != 'true'
+    uses: ./.github/workflows/ci.yml
+    with:
+      runner: ${{ inputs.runner }}
+
+  deploy:
+    name: Archive、檢查並上傳到 TestFlight（正式）
+    # test 被略過(PR 的 CI 已通過)時也要上傳,所以不用預設的 success()。只有 main 會上傳。
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    needs: [preflight, check, test]
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 60
+    environment: testflight
+    steps:
+      # 建的是 github.sha(不指定 ref)。
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 工具鏈版本
+        run: xcodebuild -version
+
+      # 重跑時沿用同一次 run 先前存下的 archive,不重編(失敗多半是匯出或上傳向 Apple 連線逾時)。
+      # 這是唯一容許失敗的步驟:artifact 過期或不存在時就當作沒有,照常重新 archive(scripts/check-production-workflow.sh 的允許清單)。
+      - name: 取回先前的 archive(重跑時)
+        id: restore
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Vocaby-archive-${{ github.run_id }}
+          path: ${{ runner.temp }}/archive-restore
+
+      - name: 解開先前的 archive
+        id: reuse
+        if: steps.restore.outcome == 'success'
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/Vocaby.xcarchive"
+          tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/archive-restore/Vocaby-archive.tar"
+          [ -d "$RUNNER_TEMP/Vocaby.xcarchive" ]
+          echo "reused=true" >> "$GITHUB_OUTPUT"
+          echo "沿用先前的 archive,略過編譯"
+
+      # 簽章用 App Store Connect team API key 自動簽(雲端管理的憑證);版本號是專案的 MARKETING_VERSION,build 號是 GITHUB_RUN_ID。
+      - name: Archive
+        id: archive
+        if: steps.reuse.outputs.reused != 'true'
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
+          : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
+          : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
+          : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
+
+          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          archive_path="$RUNNER_TEMP/Vocaby.xcarchive"
+          trap 'rm -f "$key_path"' EXIT
+          umask 077
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+
+          # 正式版本號沿用專案的 MARKETING_VERSION(preflight 已確認 VERSION 與 6 處設定一致),不覆寫;
+          # marketing-version.sh 讀不到或不一致就失敗,這一步跟著停。
+          version="$(scripts/marketing-version.sh HEAD)"
+          echo "正式版本號:$version(build 號 $GITHUB_RUN_ID)"
+
+          xcodebuild archive \
+            -project Vocaby.xcodeproj \
+            -scheme Vocaby \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive_path" \
+            -derivedDataPath "$RUNNER_TEMP/ArchiveDerivedData" \
+            -hideShellScriptEnvironment \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_ID"
+
+      - name: 保存 archive(重跑時可略過編譯)
+        if: steps.archive.outcome == 'success'
+        run: tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/Vocaby-archive.tar" Vocaby.xcarchive
+      - name: 上傳 archive
+        if: steps.archive.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Vocaby-archive-${{ github.run_id }}
+          path: ${{ runner.temp }}/Vocaby-archive.tar
+          retention-days: 2
+          if-no-files-found: error
+
+      # 身分與版本守門(沿用的 archive 也要驗):App 與 Widget 的識別都是正式的,整個 bundle(含執行檔)不含任何另一顆 App 的識別;
+      # 版本是專案的 MARKETING_VERSION。不過就停在這裡,不匯出、不上傳。
+      - name: 驗證 archive 身分與版本
+        run: |
+          set -euo pipefail
+          archive_path="$RUNNER_TEMP/Vocaby.xcarchive"
+          expected_version="$(scripts/marketing-version.sh HEAD)"
+          scripts/scan-archive-identity.sh "$archive_path" production
+          for plist in "$archive_path"/Products/Applications/*.app/Info.plist "$archive_path"/Products/Applications/*.app/PlugIns/*.appex/Info.plist; do
+            built_version="$(plutil -extract CFBundleShortVersionString raw -o - "$plist")"
+            if [ "$built_version" != "$expected_version" ]; then
+              echo "::error::$plist 的版本是「$built_version」,正式 build 必須是 $expected_version"
+              exit 1
+            fi
+          done
+
+      - name: 匯出並上傳到 TestFlight
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
+          : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
+          : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
+
+          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          archive_path="$RUNNER_TEMP/Vocaby.xcarchive"
+          bundle_id="$(scripts/app-environment.sh get VOCABY_BUNDLE_ID Release)"
+          app_group_expected="$(scripts/app-environment.sh get VOCABY_APP_GROUP Release)"
+          trap 'rm -f "$key_path"' EXIT
+          umask 077
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+          if [ ! -d "$archive_path" ]; then
+            echo "::error::找不到 archive($archive_path)"
+            exit 1
+          fi
+
+          . scripts/export-with-retry.sh
+
+          # 上傳前先匯出一份 IPA,確認正式簽章後 App 與 Widget 的 App Group 是正式的(App ID 沒開對應 capability 會在這裡被擋下)。
+          check_options="$RUNNER_TEMP/ExportOptions-check.plist"
+          cp .github/ExportOptions.plist "$check_options"
+          /usr/libexec/PlistBuddy -c "Set :destination export" "$check_options"
+          export_with_retry check \
+            -archivePath "$archive_path" \
+            -exportPath "$RUNNER_TEMP/EntitlementsCheck" \
+            -exportOptionsPlist "$check_options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          unzip -q "$RUNNER_TEMP"/EntitlementsCheck/*.ipa -d "$RUNNER_TEMP/EntitlementsCheck/ipa"
+          group_of() { # 簽章後的 entitlements 的第一個 App Group;沒有就是空字串
+            local plist="$RUNNER_TEMP/entitlements-probe.plist"
+            codesign -d --entitlements - --xml "$1" > "$plist" 2>/dev/null
+            if group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$plist" 2>/dev/null)"; then
+              printf '%s' "$group"
+            fi
+          }
+          app_path="$(echo "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app)"
+          app_group="$(group_of "$app_path")"
+          widget_group="$(group_of "$app_path"/PlugIns/VocabyWidget.appex)"
+          echo "app-group=$app_group widget-app-group=$widget_group"
+          for found in "$app_group" "$widget_group"; do
+            if [ "$found" != "$app_group_expected" ]; then
+              echo "::error::App 或 Widget 的 App Group 不對(要 $app_group_expected);檢查 Apple Developer 的 App Group,以及 App ID $bundle_id 與 $bundle_id.Widget 的 App Groups capability"
+              exit 1
+            fi
+          done
+
+          upload_options="$RUNNER_TEMP/ExportOptions.plist"
+          cp .github/ExportOptions.plist "$upload_options"
+          export_with_retry upload \
+            -archivePath "$archive_path" \
+            -exportPath "$RUNNER_TEMP/TestFlightExport" \
+            -exportOptionsPlist "$upload_options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+          version="$(plutil -extract ApplicationProperties.CFBundleShortVersionString raw -o - "$archive_path/Info.plist")"
+          ASC_KEY_PATH="$key_path" ruby tools/wait_for_testflight.rb \
+            --bundle-id "$bundle_id" \
+            --version "$version" \
+            --build-number "$GITHUB_RUN_ID" \
+            --timeout 1800 \
+            --interval 30
+
+      # 保留 dSYM:閃退報告要靠它符號化。不論上傳或等待是否成功都留(archive 沒做成就沒有資料夾)。
+      - name: 壓縮 dSYM
+        id: dsym
+        if: always()
+        run: |
+          set -euo pipefail
+          dsyms="$RUNNER_TEMP/Vocaby.xcarchive/dSYMs"
+          if [ -d "$dsyms" ]; then
+            (cd "$dsyms" && zip -qry "$RUNNER_TEMP/Vocaby-dSYMs.zip" .)
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 上傳 dSYM
+        if: always() && steps.dsym.outputs.found == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: Vocaby-dSYMs-${{ github.run_id }}
+          path: ${{ runner.temp }}/Vocaby-dSYMs.zip
+          retention-days: 90
+          if-no-files-found: error
+
+  # TestFlight 上傳成功後,為這個版本建立 GitHub Release(tag 是 v<版本號>,指向這次發版的 commit)。
+  # 「本版更新」取自 CHANGELOG.md 那個版本的段落(scripts/changelog-section.sh);取不到就失敗(preflight 已確認有)。
+  # 同一個版本重新跑時 Release 已存在就略過。
+  github-release:
+    name: 建立 GitHub Release
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+
+      - name: 建立 Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(scripts/marketing-version.sh HEAD)"
+          tag="v${version}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag 已存在,略過"
+            exit 0
+          fi
+
+          notes="$(scripts/changelog-section.sh "$version")"
+          {
+            printf '## 本版更新\n\n%s\n\n' "$notes"
+            printf '## 安裝\n\n'
+            printf '以 TestFlight 發行正式 build(build %s)。\n' "$GITHUB_RUN_ID"
+          } > "$RUNNER_TEMP/release-notes.md"
+
+          gh release create "$tag" \
+            --target "$GITHUB_SHA" \
+            --title "Vocaby ${version}" \
+            --notes-file "$RUNNER_TEMP/release-notes.md" \
+            --latest

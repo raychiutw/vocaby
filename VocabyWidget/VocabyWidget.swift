@@ -67,7 +67,7 @@ struct VocabyWidgetView: View {
                 .foregroundStyle(.secondary)
         }
         .containerBackground(.background, for: .widget)
-        .widgetURL(URL(string: "vocaby://today"))
+        .widgetURL(VocabyIdentity.url("today"))
     }
 
     private var mediumLayout: some View {
@@ -103,7 +103,7 @@ struct VocabyWidgetView: View {
             }
         }
         .containerBackground(.background, for: .widget)
-        .widgetURL(URL(string: "vocaby://today"))
+        .widgetURL(VocabyIdentity.url("today"))
     }
 
     private var progressText: String {

@@ -16,8 +16,9 @@ class GitHubWorkflowTests(unittest.TestCase):
         self.assertIn("pull_request:", workflow)
         self.assertIn("push:", workflow)
         self.assertIn("branches: [main]", workflow)
+        self.assertIn("workflow_call:", workflow)
         self.assertIn("permissions:\n  contents: read", workflow)
-        self.assertIn("runs-on: macos-26", workflow)
+        self.assertIn("runs-on: ${{ inputs.runner || 'macos-26' }}", workflow)
         self.assertIn(
             "/Applications/Xcode_26.6.app/Contents/Developer",
             workflow,
@@ -29,41 +30,38 @@ class GitHubWorkflowTests(unittest.TestCase):
             workflow,
         )
         self.assertIn("brew install opencc", workflow)
+        # 發版守門腳本由 release-guards job 跑(結構細節在 scripts/tests/)。
+        self.assertIn("release-guards:", workflow)
+        self.assertIn('for t in scripts/tests/*-test.sh', workflow)
 
-    def test_testflight_workflow_is_manual_main_only_and_secret_backed(self):
-        path = ROOT / ".github/workflows/testflight.yml"
-        self.assertTrue(path.is_file(), "TestFlight workflow is missing")
+    def test_testflight_workflows_are_split_and_guarded_by_scripts(self):
+        # 結構細節(觸發方式、身分、重試、機密位置…)由 scripts/check-*-workflow.sh 守門,
+        # 並由 scripts/tests/*-workflow-test.sh 以 mutation 驗證;這裡只確認檔案與守門腳本在、舊的合併 workflow 已移除。
+        workflows = ROOT / ".github/workflows"
+        self.assertFalse((workflows / "testflight.yml").exists())
+        for name in ("testflight-beta.yml", "testflight-production.yml"):
+            self.assertTrue((workflows / name).is_file(), name)
+        for name in (
+            "check-beta-workflow.sh",
+            "check-production-workflow.sh",
+            "scan-archive-identity.sh",
+            "app-environment.sh",
+            "production-preflight.sh",
+        ):
+            self.assertTrue((ROOT / "scripts" / name).is_file(), name)
 
-        workflow = path.read_text(encoding="utf-8")
-        self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("default: macos-26", workflow)
-        self.assertIn("- vocaby-testflight", workflow)
-        self.assertEqual(workflow.count("runs-on: ${{ inputs.runner }}"), 2)
-        self.assertIn(
-            "inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer'",
-            workflow,
-        )
-        self.assertNotRegex(workflow, r"(?m)^  (push|pull_request):")
-        self.assertIn("github.ref == 'refs/heads/main'", workflow)
-        self.assertIn("permissions:\n  contents: read", workflow)
-        self.assertIn("cancel-in-progress: false", workflow)
-        self.assertIn("needs: test", workflow)
-        self.assertIn("environment: testflight", workflow)
-        self.assertIn("vars.APPLE_TEAM_ID", workflow)
-        self.assertIn("secrets.ASC_KEY_ID", workflow)
-        self.assertIn("secrets.ASC_ISSUER_ID", workflow)
-        self.assertIn("secrets.ASC_PRIVATE_KEY", workflow)
-        self.assertIn(
-            'CURRENT_PROJECT_VERSION="$GITHUB_RUN_ID"',
-            workflow,
-        )
-        self.assertIn("-allowProvisioningUpdates", workflow)
-        self.assertIn("-exportOptionsPlist .github/ExportOptions.plist", workflow)
-        self.assertIn("trap 'rm -f \"$key_path\"' EXIT", workflow)
-        self.assertIn("tools/wait_for_testflight.rb", workflow)
-        self.assertIn('--build-number "$GITHUB_RUN_ID"', workflow)
-        self.assertNotIn("set -x", workflow)
-        self.assertIn("brew install opencc", workflow)
+        for name, script in (
+            ("testflight-beta.yml", "check-beta-workflow.sh"),
+            ("testflight-production.yml", "check-production-workflow.sh"),
+        ):
+            result = subprocess.run(
+                ["sh", str(ROOT / "scripts" / script), str(workflows / name)],
+                capture_output=True,
+                check=False,
+                cwd=ROOT,
+                text=True,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_testflight_status_checker_is_valid_ruby(self):
         script = ROOT / "tools/wait_for_testflight.rb"
@@ -126,7 +124,8 @@ class GitHubWorkflowTests(unittest.TestCase):
         self.assertEqual(version, "2.0.1")
 
         project = (ROOT / "Vocaby.xcodeproj/project.pbxproj").read_text(encoding="utf-8")
-        self.assertEqual(project.count("MARKETING_VERSION = 2.0.1;"), 4)
+        # App 與 Widget 各 3 個建置設定(Debug／Release／Beta)。
+        self.assertEqual(project.count("MARKETING_VERSION = 2.0.1;"), 6)
         self.assertNotIn("MARKETING_VERSION = 1.0;", project)
 
         changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")

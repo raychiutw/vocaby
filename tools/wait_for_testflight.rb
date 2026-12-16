@@ -207,13 +207,12 @@ end
 
 if $PROGRAM_NAME == __FILE__
   options = {
-    bundle_id: "com.raychiutw.Vocaby",
     timeout: 1_800,
     interval: 30
   }
 
   OptionParser.new do |parser|
-    parser.banner = "Usage: wait_for_testflight.rb --version VERSION --build-number BUILD"
+    parser.banner = "Usage: wait_for_testflight.rb --bundle-id BUNDLE_ID --version VERSION --build-number BUILD"
     parser.on("--bundle-id BUNDLE_ID") { |value| options[:bundle_id] = value }
     parser.on("--version VERSION") { |value| options[:public_version] = value }
     parser.on("--build-number BUILD") { |value| options[:build_number] = value }
@@ -222,6 +221,7 @@ if $PROGRAM_NAME == __FILE__
   end.parse!
 
   required = {
+    "--bundle-id" => options[:bundle_id],
     "--version" => options[:public_version],
     "--build-number" => options[:build_number],
     "ASC_KEY_PATH" => ENV["ASC_KEY_PATH"],

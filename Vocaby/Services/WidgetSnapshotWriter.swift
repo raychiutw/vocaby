@@ -48,7 +48,6 @@ struct WidgetSnapshot: Codable, Equatable {
 }
 
 struct WidgetSnapshotWriter {
-    static let appGroupSuiteName = "group.com.raychiutw.Vocaby"
     static let snapshotKey = "VocabyWidgetSnapshot"
     static let widgetKind = "VocabyWidget"
 
@@ -63,7 +62,7 @@ struct WidgetSnapshotWriter {
     }
 
     static func appGroupWriter() -> WidgetSnapshotWriter? {
-        guard let defaults = UserDefaults(suiteName: appGroupSuiteName) else {
+        guard let suiteName = VocabyIdentity.appGroup(), let defaults = UserDefaults(suiteName: suiteName) else {
             return nil
         }
 
