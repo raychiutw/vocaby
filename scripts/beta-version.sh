@@ -46,20 +46,9 @@ major="${base%%.*}"; rest="${base#*.}"; minor="${rest%%.*}"; patch="${rest#*.}"
 count="$(git rev-list --count --first-parent "$tag..$commit")"
 computed="$major.$minor.$((patch + count))"
 
-project="Vocaby.xcodeproj/project.pbxproj"
-if git cat-file -e "$commit:$project" 2>/dev/null; then
-  all="$(git show "$commit:$project" | sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p')"
-  count="$(printf '%s\n' "$all" | grep -c . || true)"
-  if [ "$count" -ne 6 ]; then
-    echo "$commit 的 MARKETING_VERSION 有 $count 處,應該剛好 6 處(App 與 Widget × Debug/Release/Beta;與 scripts/marketing-version.sh 同一條規則)" >&2
-    exit 1
-  fi
-  versions="$(printf '%s\n' "$all" | sort -u)"
-  if [ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]; then
-    echo "$commit 的 MARKETING_VERSION 不一致或找不到:" $versions >&2
-    exit 1
-  fi
-  printf '%s\n' "$versions" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$commit 的 MARKETING_VERSION 不是 x.y.z:$versions" >&2; exit 1; }
+. "$(dirname "$0")/lib/marketing-version.sh"
+if git cat-file -e "$commit:$MARKETING_VERSION_PROJECT" 2>/dev/null; then
+  versions="$(project_marketing_version "$commit")" || exit 1
   if greater "$versions" "$computed"; then computed="$versions"; fi
 fi
 printf '%s\n' "$computed"

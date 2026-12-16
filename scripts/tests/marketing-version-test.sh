@@ -36,4 +36,8 @@ setup 2.0 2.0 2.0 2.0 2.0 2.0 2.0
 expect_fail "不是 x.y.z" mver
 setup 2.0.1 2.0.1 2.0.1 2.0.1 2.0.1 2.0.1 2.0.1
 expect_fail "不存在的 commit" mver nonexistent
+# 規則只有一份實作:讀 MARKETING_VERSION 的 sed 只能出現在 scripts/lib/marketing-version.sh。
+root="$(cd "$(dirname "$script")/.." && pwd)"
+others="$(grep -rlE "MARKETING_VERSION = " "$root/scripts" --include='*.sh' | grep -v -e '/lib/marketing-version\.sh$' -e '/tests/' || true)"
+if [ -z "$others" ]; then pass "只有 lib 讀專案的 MARKETING_VERSION"; else bad "還有別處自己讀 MARKETING_VERSION:$others"; fi
 exit "$fail"

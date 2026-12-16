@@ -6,23 +6,11 @@
 set -eu
 
 commit="${1:-HEAD}"
-project="Vocaby.xcodeproj/project.pbxproj"
-expected_count=6
+. "$(dirname "$0")/lib/marketing-version.sh"
 
 git rev-parse --verify --quiet "$commit^{commit}" >/dev/null || { echo "找不到 commit:$commit" >&2; exit 1; }
 
-all="$(git show "$commit:$project" | sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p')"
-count="$(printf '%s\n' "$all" | grep -c . || true)"
-if [ "$count" -ne "$expected_count" ]; then
-  echo "$commit 的 MARKETING_VERSION 有 $count 處,應該剛好 $expected_count 處(App 與 Widget × Debug/Release/Beta)" >&2
-  exit 1
-fi
-versions="$(printf '%s\n' "$all" | sort -u)"
-if [ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]; then
-  echo "$commit 的 MARKETING_VERSION 不一致:" $versions >&2
-  exit 1
-fi
-printf '%s\n' "$versions" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "$commit 的 MARKETING_VERSION 不是 x.y.z:$versions" >&2; exit 1; }
+versions="$(project_marketing_version "$commit")" || exit 1
 
 file_version="$(git show "$commit:VERSION" | tr -d '[:space:]')"
 if [ "$file_version" != "$versions" ]; then

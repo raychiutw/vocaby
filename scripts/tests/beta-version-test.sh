@@ -95,7 +95,7 @@ eq "熱修線:beta 仍是 tag 算法(0.59.3)" "$(ver)" "0.59.3"
 
 # mutation:把實作改壞,對應的情境必須轉紅(證明上面的斷言不是恆真)。
 c mu1; setproj6 0.60.0
-mutscript() { sed "$1" "$script" > "$work/mut.sh"; if cmp -s "$script" "$work/mut.sh"; then bad "mutation 沒有改到任何東西:$1"; fi; }
+mutscript() { mkdir -p "$work/lib"; cp "$(dirname "$script")/lib/marketing-version.sh" "$work/lib/"; sed "$1" "$script" > "$work/mut.sh"; if cmp -s "$script" "$work/mut.sh"; then bad "mutation 沒有改到任何東西:$1"; fi; }
 mutscript 's/if greater "\$versions" "\$computed"; then computed="\$versions"; fi/:/'
 eq "mutation:只用 tag 算法(拿掉 max),不再是 0.60.0" "$(sh "$work/mut.sh")" "0.59.5"
 eq "對照:未改壞的實作是 0.60.0" "$(ver)" "0.60.0"
