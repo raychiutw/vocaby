@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 DebugBridge/.build/
 .build/
+.tdd-logs/

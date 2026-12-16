@@ -19,7 +19,7 @@ struct VocabyDeepLink: Equatable {
     }
 
     init?(url: URL) {
-        guard url.scheme == "vocaby" else {
+        guard let scheme = VocabyIdentity.urlScheme(), url.scheme == scheme else {
             return nil
         }
 

@@ -1,0 +1,8 @@
+// Vocaby Beta(另一顆 App,永不送審,只發它自己的 TestFlight)的身分,只給 Beta 建置設定用。
+// Widget 的 bundle id 是 $(VOCABY_BUNDLE_ID).Widget,所以是 com.raychiutw.Vocaby.beta.Widget。
+// Beta 識別(含 .beta 的 id、group 與 vocaby-beta scheme)只能出現在這個檔案(scripts/app-environment.sh check-all 守門)。
+VOCABY_BUNDLE_ID = com.raychiutw.Vocaby.beta
+VOCABY_APP_GROUP = group.com.raychiutw.Vocaby.beta
+VOCABY_URL_SCHEME = vocaby-beta
+VOCABY_DISPLAY_NAME = Vocaby Beta
+VOCABY_APP_ENVIRONMENT = beta

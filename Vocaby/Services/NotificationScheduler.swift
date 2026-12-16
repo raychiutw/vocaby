@@ -29,7 +29,7 @@ enum DailyReminderPlan: Equatable {
 struct NotificationScheduler {
     static let dailyReminderIdentifier = "vocaby.daily-reminder"
     static let deepLinkUserInfoKey = "vocaby.internal-url"
-    static let dailyReminderURL = URL(string: "vocaby://today")!
+    static var dailyReminderURL: URL { VocabyIdentity.url("today") }
     static let reminderRequestIdentifiers = [dailyReminderIdentifier]
 
     func dailyReminderPlan(

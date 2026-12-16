@@ -2,6 +2,9 @@
 
 Last run: 2026-07-11
 
+> 注意:這是 2026-07-11 的歷史紀錄。文中的 `VocabyQA` scheme 與 `com.raychiutw.Vocaby.QA` 已不存在(專案沒有這個 target)。
+> 現在的測試版是 `Vocaby Beta` scheme／`Beta` 建置設定(`com.raychiutw.Vocaby.beta`,身分定義在 `Config/Beta.xcconfig`),見 `AGENTS.md` 的「CI/CD」。
+
 ## Build Under Test
 
 - Branch: `codex/complete-v1` working tree.

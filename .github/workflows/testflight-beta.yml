@@ -1,0 +1,275 @@
+name: TestFlight（Beta）
+
+# Beta build:合併進 main 就自動 archive「Vocaby Beta」並上傳到 Beta App 的 TestFlight(照 purrdr.ios #910、ADR-0026、ADR-0035)。
+# Vocaby Beta 是另一顆 App(身分只定義在 Config/Beta.xcconfig),在 App Store Connect 有自己的記錄,永不送審、不建 GitHub Release。
+# 身分(bundle id、App Group)一律用 scripts/app-environment.sh get 從建置設定取,workflow 不寫死。
+# 只改文件(**/*.md、docs/**)的合併不出 build:paths-ignore 固定這兩項,不多不少(scripts/check-beta-workflow.sh 守門)。
+# 版本號:每次都遞增,建置時由 scripts/beta-version.sh 算出 max(最近正式 tag 的 x.y.(z+N), 專案版本),
+# 以命令列 MARKETING_VERSION 覆寫,專案檔不動;build 號是 GITHUB_RUN_ID。
+# 正式 build 只走手動的 testflight-production.yml。
+# 重跑(Re-run failed jobs)會沿用同一次 run 存下的 archive、不重編;限制:build 號是舊的 run id,
+# 同版本若後來已上傳更大的 build 號,App Store Connect 會拒絕,那種情況只能再合併一次 main。
+#
+# 需要的設定(GitHub → Settings → Environments → testflight,部署分支限定 main):
+#   變數 APPLE_TEAM_ID;secret ASC_KEY_ID、ASC_ISSUER_ID、ASC_PRIVATE_KEY(key 要 Admin 角色,匯出時建立雲端管理的 Distribution 憑證)。
+#   機密只放在用到它的那一步的 env,不放 job 層。
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vocaby-testflight-beta
+  cancel-in-progress: false
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  # 同一份程式碼不測兩次:這個 commit 是 PR 的 merge commit,而且那個 PR 的 CI 成功過,就直接上傳。
+  check:
+    name: 確認 PR 的 CI 已通過
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tested: ${{ steps.check.outputs.tested }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # merge commit 的第二個 parent 是 PR 的 head;pull_request 觸發的 CI 記的 head_sha 就是它。
+          # 已知限制:沒比對 PR 測試當時的 main,兩個 PR 接連合併時後合併的沒測過合併後的組合。
+          head="$(gh api "repos/$REPO/commits/$SHA" --jq '.parents[1].sha // ""')"
+          tested=false
+          if [ -n "$head" ]; then
+            # PR 的 CI 還在跑(合併得比 CI 快)就等它跑完,最多 30 分鐘。
+            for _ in $(seq 1 60); do
+              pending="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request" \
+                --jq '[.workflow_runs[] | select(.status != "completed")] | length')"
+              [ "$pending" -eq 0 ] && break
+              echo "PR 的 CI 還在跑($pending 個),30 秒後再看"
+              sleep 30
+            done
+            runs="$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$head&event=pull_request&status=success" --jq '.total_count')"
+            if [ "$runs" -gt 0 ]; then tested=true; fi
+          fi
+          echo "PR head:${head:-(不是 merge commit)},CI 已通過:$tested"
+          echo "tested=$tested" >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: check
+    if: needs.check.outputs.tested != 'true'
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Archive 並上傳到 TestFlight（Vocaby Beta）
+    # test 被略過(PR 的 CI 已通過)時也要上傳,所以不用預設的 success()。只有 main 會上傳。
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.check.result == 'success' && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    needs: [check, test]
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: testflight
+    steps:
+      # beta 版本號要數「最近正式版 tag 之後的 commit 數」:要完整歷史與 tag。建的是 github.sha(不指定 ref)。
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: 工具鏈版本
+        run: xcodebuild -version
+
+      # 重跑時沿用同一次 run 先前存下的 archive,不重編(失敗多半是匯出或上傳向 Apple 連線逾時)。
+      # 這是唯一容許失敗的步驟:artifact 過期或不存在時就當作沒有,照常重新 archive(scripts/check-beta-workflow.sh 的允許清單)。
+      - name: 取回先前的 archive(重跑時)
+        id: restore
+        if: github.run_attempt != '1'
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: VocabyBeta-archive-${{ github.run_id }}
+          path: ${{ runner.temp }}/archive-restore
+
+      - name: 解開先前的 archive
+        id: reuse
+        if: steps.restore.outcome == 'success'
+        run: |
+          set -euo pipefail
+          rm -rf "$RUNNER_TEMP/VocabyBeta.xcarchive"
+          tar -C "$RUNNER_TEMP" -xf "$RUNNER_TEMP/archive-restore/VocabyBeta-archive.tar"
+          [ -d "$RUNNER_TEMP/VocabyBeta.xcarchive" ]
+          echo "reused=true" >> "$GITHUB_OUTPUT"
+          echo "沿用先前的 archive,略過編譯"
+
+      # 簽章用 App Store Connect team API key 自動簽(雲端管理的憑證);版本號是建置時算出的 beta 版本號,build 號是 GITHUB_RUN_ID。
+      - name: Archive
+        id: archive
+        if: steps.reuse.outputs.reused != 'true'
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${APPLE_TEAM_ID:?testflight environment 缺少變數 APPLE_TEAM_ID}"
+          : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
+          : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
+          : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
+
+          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          archive_path="$RUNNER_TEMP/VocabyBeta.xcarchive"
+          trap 'rm -f "$key_path"' EXIT
+          umask 077
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+
+          # 算不出來(沒有正式版 tag)就停,不用專案檔的版本號上傳。
+          beta_version="$(scripts/beta-version.sh HEAD)"
+          echo "beta 版本號:$beta_version(build 號 $GITHUB_RUN_ID)"
+
+          xcodebuild archive \
+            -project Vocaby.xcodeproj \
+            -scheme "Vocaby Beta" \
+            -configuration Beta \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$archive_path" \
+            -derivedDataPath "$RUNNER_TEMP/ArchiveDerivedData" \
+            -hideShellScriptEnvironment \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            CURRENT_PROJECT_VERSION="$GITHUB_RUN_ID" \
+            MARKETING_VERSION="$beta_version"
+
+      - name: 保存 archive(重跑時可略過編譯)
+        if: steps.archive.outcome == 'success'
+        run: tar -C "$RUNNER_TEMP" -cf "$RUNNER_TEMP/VocabyBeta-archive.tar" VocabyBeta.xcarchive
+      - name: 上傳 archive
+        if: steps.archive.outcome == 'success'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: VocabyBeta-archive-${{ github.run_id }}
+          path: ${{ runner.temp }}/VocabyBeta-archive.tar
+          retention-days: 2
+          if-no-files-found: error
+
+      # 身分與版本守門(沿用的 archive 也要驗):App 與 Widget 的 bundle id、App Group、URL scheme、顯示名稱、環境標記都是 Beta 的,
+      # 整個 bundle 不含正式識別;版本是算出來的 beta 版本號。不過就停在這裡,不匯出、不上傳。
+      - name: 驗證 archive 身分與版本
+        run: |
+          set -euo pipefail
+          archive_path="$RUNNER_TEMP/VocabyBeta.xcarchive"
+          beta_version="$(scripts/beta-version.sh HEAD)"
+          scripts/scan-archive-identity.sh "$archive_path" beta
+          for plist in "$archive_path"/Products/Applications/*.app/Info.plist "$archive_path"/Products/Applications/*.app/PlugIns/*.appex/Info.plist; do
+            built_version="$(plutil -extract CFBundleShortVersionString raw -o - "$plist")"
+            if [ "$built_version" != "$beta_version" ]; then
+              echo "::error::$plist 的版本是「$built_version」,beta build 必須是 $beta_version"
+              exit 1
+            fi
+          done
+
+      - name: 匯出並上傳到 TestFlight
+        env:
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          : "${ASC_KEY_ID:?testflight environment 缺少 secret ASC_KEY_ID}"
+          : "${ASC_ISSUER_ID:?testflight environment 缺少 secret ASC_ISSUER_ID}"
+          : "${ASC_PRIVATE_KEY:?testflight environment 缺少 secret ASC_PRIVATE_KEY}"
+
+          key_path="$RUNNER_TEMP/AuthKey_${ASC_KEY_ID}.p8"
+          archive_path="$RUNNER_TEMP/VocabyBeta.xcarchive"
+          beta_bundle_id="$(scripts/app-environment.sh get VOCABY_BUNDLE_ID Beta)"
+          beta_app_group="$(scripts/app-environment.sh get VOCABY_APP_GROUP Beta)"
+          trap 'rm -f "$key_path"' EXIT
+          umask 077
+          printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
+          [ -d "$archive_path" ] || { echo "::error::找不到 archive($archive_path)"; exit 1; }
+
+          . scripts/export-with-retry.sh
+
+          # 上傳前先匯出一份 IPA,確認正式簽章後 App 與 Widget 的 App Group 是 Beta 的(App ID 沒開對應 capability 會在這裡被擋下)。
+          check_options="$RUNNER_TEMP/ExportOptions-check.plist"
+          cp .github/ExportOptions.plist "$check_options"
+          /usr/libexec/PlistBuddy -c "Set :destination export" "$check_options"
+          export_with_retry check \
+            -archivePath "$archive_path" \
+            -exportPath "$RUNNER_TEMP/EntitlementsCheck" \
+            -exportOptionsPlist "$check_options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          unzip -q "$RUNNER_TEMP"/EntitlementsCheck/*.ipa -d "$RUNNER_TEMP/EntitlementsCheck/ipa"
+          group_of() { # 簽章後的 entitlements 的第一個 App Group;沒有就是空字串
+            local plist="$RUNNER_TEMP/entitlements-probe.plist"
+            codesign -d --entitlements - --xml "$1" > "$plist" 2>/dev/null
+            if group="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups:0' "$plist" 2>/dev/null)"; then
+              printf '%s' "$group"
+            fi
+          }
+          app_path="$(echo "$RUNNER_TEMP"/EntitlementsCheck/ipa/Payload/*.app)"
+          app_group="$(group_of "$app_path")"
+          widget_group="$(group_of "$app_path"/PlugIns/VocabyWidget.appex)"
+          echo "app-group=$app_group widget-app-group=$widget_group"
+          if [ "$app_group" != "$beta_app_group" ] || [ "$widget_group" != "$beta_app_group" ]; then
+            echo "::error::App 或 Widget 的 App Group 不對(要 $beta_app_group);檢查 Apple Developer 的 Beta App Group,以及 App ID $beta_bundle_id 與 $beta_bundle_id.Widget 的 App Groups capability"
+            exit 1
+          fi
+
+          upload_options="$RUNNER_TEMP/ExportOptions.plist"
+          cp .github/ExportOptions.plist "$upload_options"
+          export_with_retry upload \
+            -archivePath "$archive_path" \
+            -exportPath "$RUNNER_TEMP/TestFlightExport" \
+            -exportOptionsPlist "$upload_options" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$key_path" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+          version="$(plutil -extract ApplicationProperties.CFBundleShortVersionString raw -o - "$archive_path/Info.plist")"
+          ASC_KEY_PATH="$key_path" ruby tools/wait_for_testflight.rb \
+            --bundle-id "$beta_bundle_id" \
+            --version "$version" \
+            --build-number "$GITHUB_RUN_ID" \
+            --timeout 1800 \
+            --interval 30
+
+      # 保留 dSYM:閃退報告要靠它符號化。不論上傳或等待是否成功都留(archive 沒做成就沒有資料夾)。
+      - name: 壓縮 dSYM
+        id: dsym
+        if: always()
+        run: |
+          set -euo pipefail
+          dsyms="$RUNNER_TEMP/VocabyBeta.xcarchive/dSYMs"
+          if [ -d "$dsyms" ]; then
+            (cd "$dsyms" && zip -qry "$RUNNER_TEMP/VocabyBeta-dSYMs.zip" .)
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: 上傳 dSYM
+        if: always() && steps.dsym.outputs.found == 'true'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: VocabyBeta-dSYMs-${{ github.run_id }}
+          path: ${{ runner.temp }}/VocabyBeta-dSYMs.zip
+          retention-days: 90
+          if-no-files-found: error

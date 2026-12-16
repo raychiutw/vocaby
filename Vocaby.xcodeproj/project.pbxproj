@@ -74,6 +74,9 @@
 		B0E6C964CAE4092D05187BF9 /* DailySessionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 77DE4506E9EF833F22308A21 /* DailySessionService.swift */; };
 		CD55F7838355B445F2414882 /* AppearanceScreenshotTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4487D8507AB04294657BE21 /* AppearanceScreenshotTests.swift */; };
 		FE583A49171E432A103EED4C /* DailyPlannerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10FB948D56C44774D903105 /* DailyPlannerTests.swift */; };
+		300000000000000000000401 /* VocabyIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000301 /* VocabyIdentity.swift */; };
+		300000000000000000000402 /* VocabyIdentity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000301 /* VocabyIdentity.swift */; };
+		300000000000000000000403 /* VocabyIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000302 /* VocabyIdentityTests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -187,6 +190,10 @@
 		F4487D8507AB04294657BE21 /* AppearanceScreenshotTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppearanceScreenshotTests.swift; sourceTree = "<group>"; };
 		FD481C97A3CA832CEF2BA9E6 /* AppClockTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppClockTests.swift; sourceTree = "<group>"; };
 		FF41024F8025D2704E6363E5 /* AppClock.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppClock.swift; sourceTree = "<group>"; };
+		300000000000000000000101 /* Production.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Production.xcconfig; sourceTree = "<group>"; };
+		300000000000000000000102 /* Beta.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Beta.xcconfig; sourceTree = "<group>"; };
+		300000000000000000000301 /* VocabyIdentity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VocabyIdentity.swift; sourceTree = "<group>"; };
+		300000000000000000000302 /* VocabyIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VocabyIdentityTests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -224,6 +231,7 @@
 		000000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
+				300000000000000000000100 /* Config */,
 				000000000000000000000004 /* Vocaby */,
 				000000000000000000000060 /* VocabyTests */,
 				000000000000000000000061 /* VocabyWidget */,
@@ -365,6 +373,7 @@
 				000000000000000000000317 /* LibraryService.swift */,
 				00000000000000000000031A /* QuizEngine.swift */,
 				000000000000000000000311 /* WidgetSnapshotWriter.swift */,
+				300000000000000000000301 /* VocabyIdentity.swift */,
 				000000000000000000000312 /* NotificationScheduler.swift */,
 				000000000000000000000313 /* UserPreferencesStore.swift */,
 				200000000000000000000303 /* SM2.swift */,
@@ -415,6 +424,7 @@
 				000000000000000000000323 /* DailySelectionServiceTests.swift */,
 				000000000000000000000324 /* ReviewSchedulerTests.swift */,
 				000000000000000000000325 /* WidgetSnapshotWriterTests.swift */,
+				300000000000000000000302 /* VocabyIdentityTests.swift */,
 				000000000000000000000326 /* NotificationSchedulerTests.swift */,
 				000000000000000000000327 /* UserPreferencesStoreTests.swift */,
 				000000000000000000000328 /* ReviewQueueServiceTests.swift */,
@@ -482,6 +492,15 @@
 				80F008B010B842549A4FBD67 /* iOS */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		300000000000000000000100 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000101 /* Production.xcconfig */,
+				300000000000000000000102 /* Beta.xcconfig */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -668,6 +687,7 @@
 				00000000000000000000040F /* DailySelectionService.swift in Sources */,
 				000000000000000000000410 /* ReviewScheduler.swift in Sources */,
 				000000000000000000000411 /* WidgetSnapshotWriter.swift in Sources */,
+				300000000000000000000401 /* VocabyIdentity.swift in Sources */,
 				000000000000000000000412 /* NotificationScheduler.swift in Sources */,
 				000000000000000000000413 /* UserPreferencesStore.swift in Sources */,
 				000000000000000000000414 /* RootView.swift in Sources */,
@@ -703,6 +723,7 @@
 				000000000000000000000423 /* DailySelectionServiceTests.swift in Sources */,
 				000000000000000000000424 /* ReviewSchedulerTests.swift in Sources */,
 				000000000000000000000425 /* WidgetSnapshotWriterTests.swift in Sources */,
+				300000000000000000000403 /* VocabyIdentityTests.swift in Sources */,
 				000000000000000000000426 /* NotificationSchedulerTests.swift in Sources */,
 				000000000000000000000427 /* UserPreferencesStoreTests.swift in Sources */,
 				000000000000000000000428 /* ReviewQueueServiceTests.swift in Sources */,
@@ -727,6 +748,7 @@
 			files = (
 				000000000000000000000430 /* VocabyWidget.swift in Sources */,
 				000000000000000000000431 /* WidgetSnapshotWriter.swift in Sources */,
+				300000000000000000000402 /* VocabyIdentity.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -762,6 +784,7 @@
 /* Begin XCBuildConfiguration section */
 		000000000000000000000200 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 300000000000000000000101 /* Production.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -816,6 +839,7 @@
 		};
 		000000000000000000000201 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 300000000000000000000101 /* Production.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				CLANG_ENABLE_MODULES = YES;
@@ -879,7 +903,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raychiutw.Vocaby;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCABY_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -907,7 +931,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raychiutw.Vocaby;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCABY_BUNDLE_ID)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -978,7 +1002,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raychiutw.Vocaby.Widget;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCABY_BUNDLE_ID).Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1006,7 +1030,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 2.0.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.raychiutw.Vocaby.Widget;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCABY_BUNDLE_ID).Widget";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -1050,6 +1074,149 @@
 			};
 			name = Release;
 		};
+		300000000000000000000501 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 300000000000000000000102 /* Beta.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Beta;
+		};
+		300000000000000000000502 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = Accent;
+				CODE_SIGN_ENTITLEMENTS = Vocaby/Vocaby.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Vocaby/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 2.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCABY_BUNDLE_ID)";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Beta;
+		};
+		300000000000000000000503 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.raychiutw.VocabyTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Vocaby.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Vocaby";
+			};
+			name = Beta;
+		};
+		300000000000000000000504 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = VocabyWidget/VocabyWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = VocabyWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(VOCABY_BUNDLE_ID).Widget";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Beta;
+		};
+		300000000000000000000505 /* Beta */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.raychiutw.VocabyUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Vocaby;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Beta;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1058,6 +1225,7 @@
 			buildConfigurations = (
 				000000000000000000000200 /* Debug */,
 				000000000000000000000201 /* Release */,
+				300000000000000000000501 /* Beta */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1067,6 +1235,7 @@
 			buildConfigurations = (
 				000000000000000000000210 /* Debug */,
 				000000000000000000000211 /* Release */,
+				300000000000000000000502 /* Beta */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1076,6 +1245,7 @@
 			buildConfigurations = (
 				000000000000000000000220 /* Debug */,
 				000000000000000000000221 /* Release */,
+				300000000000000000000503 /* Beta */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1085,6 +1255,7 @@
 			buildConfigurations = (
 				000000000000000000000250 /* Debug */,
 				000000000000000000000251 /* Release */,
+				300000000000000000000504 /* Beta */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1094,6 +1265,7 @@
 			buildConfigurations = (
 				C0BCBB60FEB803AD62D48194 /* Release */,
 				5C2F188CC3587E3B36C3D00E /* Debug */,
+				300000000000000000000505 /* Beta */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

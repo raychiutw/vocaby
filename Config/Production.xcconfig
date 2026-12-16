@@ -1,0 +1,8 @@
+// 正式 App 的身分(Debug 與 Release 共用)。
+// 身分(bundle id、App Group、URL scheme、顯示名稱、環境標記)只在 Config/*.xcconfig 定義一次,
+// 專案檔、Info.plist、entitlements 與 workflow 一律引用這裡,不得寫死(scripts/app-environment.sh check-all 守門)。
+VOCABY_BUNDLE_ID = com.raychiutw.Vocaby
+VOCABY_APP_GROUP = group.com.raychiutw.Vocaby
+VOCABY_URL_SCHEME = vocaby
+VOCABY_DISPLAY_NAME = Vocaby
+VOCABY_APP_ENVIRONMENT = production

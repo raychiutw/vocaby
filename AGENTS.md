@@ -79,6 +79,18 @@ Manual or UI checks must cover:
 - `1.0.0` to `1.0.1`: bug fixes, small visual changes, and App Icon updates.
 - `1.0.0` to `1.1.0`: new backward-compatible functionality.
 - Increase the major version only for breaking changes after `1.0.0`.
-- Keep `VERSION` and every app/widget `MARKETING_VERSION` equal.
+- Keep `VERSION` and every app/widget `MARKETING_VERSION` (6 places: App and Widget × Debug/Release/Beta) equal; `scripts/marketing-version.sh` checks it and fails on any mismatch.
 - For a formal release, update `VERSION`, `CHANGELOG.md`, and all `MARKETING_VERSION` values, then create the matching `vX.Y.Z` tag.
-- Manual TestFlight uploads keep the public version and override the build number with `GITHUB_RUN_ID`.
+- Formal release PR: bump `VERSION`, the 6 `MARKETING_VERSION` values, and add a `## X.Y.Z` section to `CHANGELOG.md` (plain-language, no internal details). The GitHub Release notes are taken from that section.
+- Build number is always `GITHUB_RUN_ID` for both Beta and formal builds.
+
+## CI/CD（Beta／正式分流）
+
+照 purrdr.ios 的做法（ADR-0026、ADR-0035），細節在各腳本與 workflow 檔頭註解。
+
+- **Beta**（`.github/workflows/testflight-beta.yml`）：合併進 `main` 自動出，另一顆 App「Vocaby Beta」（`com.raychiutw.Vocaby.beta`），只發它自己的 TestFlight，永不送審，不建 GitHub Release。只改文件（`**/*.md`、`docs/**`，`paths-ignore` 固定這兩項）的合併不出 build。版本號建置時由 `scripts/beta-version.sh` 算出（max(最近正式 tag 的 x.y.(z+N), 專案版本)），以命令列 `MARKETING_VERSION` 覆寫，專案檔不動。
+- **正式**（`testflight-production.yml`）：只由維護者手動觸發（`workflow_dispatch`，只能在 `main`）。先跑 `scripts/production-preflight.sh`（身分設定、版本一致、CHANGELOG 有該版段落、版本比最近 tag 新、tag 與 Release 尚未存在），archive 後掃描不含 Beta 識別，上傳並等 TestFlight 可測，最後依 CHANGELOG 建 GitHub Release `v<版本>`。送審在 App Store Connect 手動做。
+- **身分只在 `Config/*.xcconfig` 定義一次**：`Production.xcconfig`（Debug、Release）與 `Beta.xcconfig`（Beta 設定）。專案檔、Info.plist（`VocabyAppGroup`、`VocabyURLScheme`、`VocabyAppEnvironment`）、entitlements（`$(VOCABY_APP_GROUP)`）都引用建置設定；程式碼經 `VocabyIdentity` 讀 Info.plist；workflow 用 `scripts/app-environment.sh get` 取值。**不得在其他地方寫死 bundle id、App Group、URL scheme**（`scripts/app-environment.sh check-all` 守門）。
+- **archive 掃描**：`scripts/scan-archive-identity.sh <archive|.app> <beta|production>` 確認 App 與 Widget 的識別是該環境的，整個 bundle 不含另一個環境的識別。
+- **守門與測試**：`scripts/check-beta-workflow.sh`、`scripts/check-production-workflow.sh` 守 workflow 結構；`scripts/tests/*-test.sh` 以 mutation 驗證每條守門真的會紅；CI 的 `release-guards` job 全部會跑。改 workflow 要同時改守門與測試。
+- 重跑（Re-run failed jobs）沿用同一次 run 存下的 archive（保留 2 天），匯出與上傳逾時自動重試 3 次（`scripts/export-with-retry.sh`）。
