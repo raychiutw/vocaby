@@ -160,8 +160,8 @@ jobs:
           umask 077
           printf '%s\n' "$ASC_PRIVATE_KEY" > "$key_path"
 
-          # 算不出來(沒有正式版 tag)就停,不用專案檔的版本號上傳。
-          # 正式版本號沿用專案的 MARKETING_VERSION(preflight 已確認與 VERSION 一致)。
+          # 正式版本號沿用專案的 MARKETING_VERSION(preflight 已確認 VERSION 與 6 處設定一致),不覆寫;
+          # marketing-version.sh 讀不到或不一致就失敗,這一步跟著停。
           version="$(scripts/marketing-version.sh HEAD)"
           echo "正式版本號:$version(build 號 $GITHUB_RUN_ID)"
 

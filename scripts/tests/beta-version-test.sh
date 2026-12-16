@@ -54,16 +54,17 @@ proj="Vocaby.xcodeproj/project.pbxproj"
 setproj() { # 版本...(每個參數一處)
   mkdir -p "$(dirname "$proj")"; : > "$proj"
   for v in "$@"; do printf '\t\t\t\tMARKETING_VERSION = %s;\n' "$v" >> "$proj"; done
-  git add "$proj"; git commit -q -m "proj $*"
+  git add "$proj"; git commit -q --allow-empty -m "proj $*"
 }
+setproj6() { v="$1"; setproj "$v" "$v" "$v" "$v" "$v" "$v"; }
 git checkout -q -B main; git tag -d v9.9.9 >/dev/null
 # 此時最近正式 tag 是 v0.59.0(含 hotfix merge 後);用全新的 repo 模擬發版情境。
 cd "$work" && git init -q -b main rel && cd rel
 git config user.email t@t; git config user.name t; git config commit.gpgsign false
 c root; git tag v0.58.0; c m1; c m2
-setproj 0.58.0 0.58.0
+setproj6 0.58.0
 eq "專案版本等於 tag、之後有 commit:遞增(專案檔 commit 也算 1 次)" "$(ver)" "0.58.3"
-setproj 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0
+setproj6 0.59.0
 eq "專案版本 0.59.0 大於 tag 算法(0.58.4):beta 是 0.59.0" "$(ver)" "0.59.0"
 c m3; c m4; c m5; c m6
 eq "tag 還是 v0.58.0、再合併多次:仍是 0.59.0" "$(ver)" "0.59.0"
@@ -74,22 +75,26 @@ eq "正式版 tag 後:專案版本等於 tag,回到遞增起點" "$(ver)" "0.59.
 c n1; eq "正式版之後的平常 main:遞增(專案版本不大於算法結果)" "$(ver)" "0.59.1"
 c n2; eq "再一次" "$(ver)" "0.59.2"
 setproj 0.59.0 0.59.1
-expect_fail "專案版本 8 處不一致報錯" ver
-setproj 0.59.0 0.59.0
-setproj 0.59 0.59
+expect_fail "專案版本 6 處不一致報錯" ver
+setproj 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0
+expect_fail "專案版本只有 5 處(去重後唯一也要擋)報錯" ver
+setproj 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0 0.59.0
+expect_fail "專案版本有 7 處報錯" ver
+setproj6 0.59.0
+setproj6 0.59
 expect_fail "專案版本不是 x.y.z 報錯" ver
-setproj 0.59.0 0.59.0
-eq "較早的 commit 用當時的專案版本" "$(ver HEAD~5)" "0.59.1"
+setproj6 0.59.0
+eq "較早的 commit 用當時的專案版本" "$(ver HEAD~7)" "0.59.1"
 # 熱修線:專案版本不大於 tag 算法結果時 beta 是遞增值。
 git checkout -q -B rel2 v0.59.0
-c r1; setproj 0.60.0 0.60.0
+c r1; setproj6 0.60.0
 eq "發版 PR 合併後 beta 是 0.60.0" "$(ver)" "0.60.0"
 git checkout -q -B hot v0.59.0
-c h1; c h2; setproj 0.59.0 0.59.0
+c h1; c h2; setproj6 0.59.0
 eq "熱修線:beta 仍是 tag 算法(0.59.3)" "$(ver)" "0.59.3"
 
 # mutation:把實作改壞,對應的情境必須轉紅(證明上面的斷言不是恆真)。
-c mu1; setproj 0.60.0 0.60.0
+c mu1; setproj6 0.60.0
 mutscript() { sed "$1" "$script" > "$work/mut.sh"; if cmp -s "$script" "$work/mut.sh"; then bad "mutation 沒有改到任何東西:$1"; fi; }
 mutscript 's/if greater "\$versions" "\$computed"; then computed="\$versions"; fi/:/'
 eq "mutation:只用 tag 算法(拿掉 max),不再是 0.60.0" "$(sh "$work/mut.sh")" "0.59.5"

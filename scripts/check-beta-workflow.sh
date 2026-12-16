@@ -5,15 +5,22 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/testflight-beta.yml}"
 fail=0
+# 所有 need／forbid 比對的是解析後的內容(scripts/workflow-text.rb),註解不算、不靠縮排。
+text="$(mktemp)"; trap 'rm -f "$text"' EXIT
+ruby scripts/workflow-text.rb "$file" > "$text" || { echo "$file 解析失敗" >&2; exit 1; }
 need() { # 說明 pattern
-  if ! grep -qE -- "$2" "$file"; then echo "$file 缺少:$1" >&2; fail=1; fi
+  if ! grep -qE -- "$2" "$text"; then echo "$file 缺少:$1" >&2; fail=1; fi
 }
-forbid() { # 說明 pattern(略過註解行)
-  if grep -vE '^[[:space:]]*#' "$file" | grep -qE -- "$2"; then echo "$file 不可以有:$1" >&2; fail=1; fi
+forbid() { # 說明 pattern
+  if grep -qE -- "$2" "$text"; then echo "$file 不可以有:$1" >&2; fail=1; fi
 }
 KIND=beta
+GROUP=vocaby-testflight-beta
 . scripts/check-workflow-common.sh
 
+need "只由 push 觸發" '^trigger: push$'
+forbid "push 以外的觸發(手動、PR、排程…)" '^trigger: (workflow_dispatch|workflow_call|pull_request|pull_request_target|schedule|release|repository_dispatch|workflow_run)'
+need "只在 main、paths-ignore 固定這兩項(只改文件的合併不出 build)" '^trigger-config push: \{"branches":\["main"\],"paths-ignore":\["\*\*/\*\.md","docs/\*\*"\]\}$'
 need "archive 的是 Vocaby Beta scheme" '-scheme "Vocaby Beta"'
 need "archive 用 Beta 設定" '-configuration Beta'
 forbid "archive 用正式 scheme 或 Release／Debug 設定(會產出正式 App)" '-scheme Vocaby( |$)|-configuration (Release|Debug)'

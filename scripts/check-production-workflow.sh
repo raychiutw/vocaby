@@ -6,15 +6,21 @@ set -eu
 cd "$(dirname "$0")/.."
 file="${1:-.github/workflows/testflight-production.yml}"
 fail=0
+# 所有 need／forbid 比對的是解析後的內容(scripts/workflow-text.rb),註解不算、不靠縮排。
+text="$(mktemp)"; trap 'rm -f "$text"' EXIT
+ruby scripts/workflow-text.rb "$file" > "$text" || { echo "$file 解析失敗" >&2; exit 1; }
 need() { # 說明 pattern
-  if ! grep -qE -- "$2" "$file"; then echo "$file 缺少:$1" >&2; fail=1; fi
+  if ! grep -qE -- "$2" "$text"; then echo "$file 缺少:$1" >&2; fail=1; fi
 }
-forbid() { # 說明 pattern(略過註解行)
-  if grep -vE '^[[:space:]]*#' "$file" | grep -qE -- "$2"; then echo "$file 不可以有:$1" >&2; fail=1; fi
+forbid() { # 說明 pattern
+  if grep -qE -- "$2" "$text"; then echo "$file 不可以有:$1" >&2; fail=1; fi
 }
 KIND=production
+GROUP=vocaby-testflight-production
 . scripts/check-workflow-common.sh
 
+need "只由手動觸發" '^trigger: workflow_dispatch$'
+forbid "手動以外的觸發" '^trigger: (push|pull_request|pull_request_target|schedule|release|repository_dispatch|workflow_run|workflow_call)'
 forbid "Beta 識別(Vocaby Beta scheme、Beta 設定、.beta、vocaby-beta,ADR-0035)" '[Bb]eta'
 need "正式 App 的 scheme" '-scheme Vocaby \\'
 need "Release 設定" '-configuration Release'

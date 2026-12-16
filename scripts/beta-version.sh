@@ -48,7 +48,13 @@ computed="$major.$minor.$((patch + count))"
 
 project="Vocaby.xcodeproj/project.pbxproj"
 if git cat-file -e "$commit:$project" 2>/dev/null; then
-  versions="$(git show "$commit:$project" | sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p' | sort -u)"
+  all="$(git show "$commit:$project" | sed -n 's/.*MARKETING_VERSION = \([^;]*\);.*/\1/p')"
+  count="$(printf '%s\n' "$all" | grep -c . || true)"
+  if [ "$count" -ne 6 ]; then
+    echo "$commit 的 MARKETING_VERSION 有 $count 處,應該剛好 6 處(App 與 Widget × Debug/Release/Beta;與 scripts/marketing-version.sh 同一條規則)" >&2
+    exit 1
+  fi
+  versions="$(printf '%s\n' "$all" | sort -u)"
   if [ "$(printf '%s\n' "$versions" | grep -c .)" -ne 1 ]; then
     echo "$commit 的 MARKETING_VERSION 不一致或找不到:" $versions >&2
     exit 1

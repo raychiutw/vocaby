@@ -1,10 +1,10 @@
 #!/bin/sh
 # 兩支 TestFlight workflow(Beta、正式)共用的結構守門,由 check-beta-workflow.sh 與 check-production-workflow.sh 以 `.` 引入。
 # 呼叫端先設 file、KIND(beta|production)、fail=0,並定義 need／forbid(forbid 會略過註解行)。
-# 1、2、3、4 由 scripts/check-workflow-structure.rb 以解析後的 YAML 結構檢查(不靠固定縮排);這裡是其餘的文字層檢查。
+# 1、2、3、4 由 scripts/workflow-guards.rb 以解析後的 YAML 結構檢查(不靠固定縮排);這裡是其餘的文字層檢查。
 # 這些都是「少了就會讓上架版出事,或讓 build 悄悄用錯東西」的不變式:
 #   1. 每個 job 都建 github.sha:checkout 不得指定 ref(Re-run 只會跑同一個 commit)。
-#   2. 關鍵步驟不得容錯:run 內任何 `||`、`set +e`、continue-on-error(任何值)一律禁止,例外只在 scripts/check-workflow-structure.rb 的允許清單(附理由)。
+#   2. 關鍵步驟不得容錯:run 內任何 `||`、`set +e`、continue-on-error(任何值)一律禁止,例外只在 scripts/workflow-guards.rb 的允許清單(附理由)。
 #   3. 機密(secrets.*)只放在用到它的那一步的 env,不放 workflow 或 job 層。
 #   4. concurrency 不取消進行中的上傳(cancel-in-progress: false)。
 #   5. 身分(bundle id、App Group)不寫死,只能從建置設定取。
@@ -31,21 +31,25 @@ common_checks() {
   need "身分取自建置設定" 'scripts/app-environment\.sh get VOCABY_BUNDLE_ID '
   need "App Group 取自建置設定" 'scripts/app-environment\.sh get VOCABY_APP_GROUP '
   forbid "寫死的 bundle id 或 App Group(身分只在 Config/*.xcconfig)" 'com\.raychiutw|group\.com\.'
-  if grep -nE '^[^#]*git diff' "$file" | grep -qv -- '--no-renames'; then
+  if grep -nE 'git diff' "$text" | grep -qv -- '--no-renames'; then
     echo "$file 不可以有:git diff 沒有 --no-renames" >&2; fail=1
   fi
   # 第三方 action 一律釘 commit SHA。
-  if grep -nE '^[^#]*uses: ' "$file" | grep -vE 'uses: +\./' | grep -vE '@[0-9a-f]{40}( |$)' >&2; then
+  if grep -E '^uses: ' "$text" | grep -vE '^uses: +\./' | grep -vE '@[0-9a-f]{40}$' >&2; then
     echo "$file 不可以有:沒釘 commit SHA 的 action" >&2; fail=1
   fi
-  # 結構式檢查(解析 YAML,不靠縮排):觸發方式、ref、容錯、機密位置、concurrency、permissions、environment。
-  if ! ruby scripts/check-workflow-structure.rb "$file" "$KIND"; then fail=1; fi
+  # 四條結構式不變式(共用實作 scripts/workflow-guards.rb:鎖 commit、不容錯、機密位置、concurrency)。
+  # 容錯只有「取回先前的 archive」一步放行(artifact 過期時改成重新 archive);run 內的 `||` 沒有任何允許項。
+  if ! ruby scripts/workflow-guards.rb "$file" --group "$GROUP" --tolerate-step '取回先前的 archive(重跑時)'; then fail=1; fi
+  need "最小權限" '^permissions: \{"contents":"read"\}$'
+  need "deploy 用 testflight environment" '^environment: testflight$'
+  need "只在 main 上傳" "^if: .*github\\.ref == 'refs/heads/main'"
 }
 
 # 掃描必須在匯出與上傳之前。
 scan_before_export() {
-  scan_line="$(grep -nE '^ +scripts/scan-archive-identity\.sh ' "$file" | head -1 | cut -d: -f1 || true)"
-  export_line="$(grep -nE '^ +export_with_retry (check|upload) ' "$file" | head -1 | cut -d: -f1 || true)"
+  scan_line="$(grep -nE '^[[:space:]]*scripts/scan-archive-identity\.sh ' "$text" | head -1 | cut -d: -f1 || true)"
+  export_line="$(grep -nE '^[[:space:]]*export_with_retry (check|upload) ' "$text" | head -1 | cut -d: -f1 || true)"
   if [ -z "$scan_line" ] || [ -z "$export_line" ] || [ "$scan_line" -ge "$export_line" ]; then
     echo "$file:身分掃描要排在匯出與上傳之前" >&2
     fail=1
