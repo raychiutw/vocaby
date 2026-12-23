@@ -1,84 +1,58 @@
-# Agent Instructions - Vocaby
+# Vocaby
 
-## Product Scope
+## Matt Pocock skill 工作流
 
-Vocaby is a local-first native iOS app for English vocabulary and practical-expression learning. It targets Traditional Chinese users first, with English content and Traditional Chinese support.
+程式變更一律走這個流程：
 
-V1 scope:
+`/grill-with-docs → /to-spec → /to-tickets → /implement → /code-review → /pr`
 
-- SwiftUI native iOS app, iOS 17+.
-- Fully local storage.
-- No account, sign-in, backend, iCloud sync, or sync-ready scaffolding.
-- Configurable 10-100-item daily vocabulary and expression learning.
-- SM-2 review, quizzes, progress charts, achievements, local notification, and WidgetKit widgets.
-- App UI localizations: Traditional Chinese and English.
+1. **釐清 `/grill-with-docs`**：能從 repo 查到的自己查，確認共識後才實作。詞彙寫進 `GLOSSARY.md`；難以逆轉、缺脈絡會困惑、有真實取捨三者都成立才開 ADR。
+2. **規格 `/to-spec`**：發到 GitHub Issues，標 `ready-for-agent`。
+3. **拆票 `/to-tickets`**：拆成可獨立驗證的垂直切片，標明 blocking。
+4. **實作 `/implement`**：在 feature branch 上以 `/tdd` 一次一個紅綠切片。整份 spec 一次做完用 `/implement-spec`。
+5. **審查 `/code-review`**：Standards 與 Spec 分開列，處理完所有採納的問題。
+6. **開 PR `/pr`**：不直接 commit 到 `main`。CI 通過後以 merge commit 合併，不用 squash。
 
-## Design Rules
+- 單一 session 做得完的小功能，釐清後可以直接 `/implement`。
+- 步驟 1–3 在同一個 context 完成，不中途 compact；接近上限用 `/handoff`。每個 `/implement` 用新的 context。
 
-Always read `DESIGN.md` before making UI, visual, copy, widget, notification, accessibility, or localization decisions.
+### 其他入口
 
-Do not deviate from `DESIGN.md` without explicit user approval.
+| 情境 | 用 |
+|---|---|
+| Bug、效能退化 | `/diagnosing-bugs`，先建立會變紅的指令再修 |
+| 外部進來的 issue | `/triage`；`/to-tickets` 產的票不用再 triage |
+| 需要跑起來才能回答的設計問題 | `/prototype` |
+| 大到一個 session 裝不下、方向未明 | `/wayfinder`，產出決策後交給 `/to-spec` |
+| 模組介面、架構 | `/codebase-design` |
+| 詞彙、ADR | `/domain-modeling` |
+| 不確定用哪個 | `/ask-matt` |
 
-Key constraints:
+### 哪些 skill 可以自主呼叫
 
-- Use native SwiftUI controls before custom controls.
-- Use `TabView` for Home, Learn, Practice, Progress, My.
-- Do not build a custom tab bar.
-- Keep the UI Apple-native, energetic, and task-focused.
-- No mascot, leaderboard, game economy, or generic dashboard-card mosaic. Restrict brand gradients and celebration to the uses defined in `DESIGN.md`.
-- Cards are only for actual interactions, such as practice cards or quiz options.
+- **只能由擁有者輸入 `/name`**：`ask-matt`、`grill-with-docs`、`grill-me`、`to-spec`、`to-tickets`、`implement`、`implement-spec`、`triage`、`wayfinder`、`improve-codebase-architecture`、`handoff`、`retro`、`setup-matt-pocock-skills`、`teach`。
+- **agent 可自主呼叫**：`tdd`、`code-review`、`diagnosing-bugs`、`domain-modeling`、`codebase-design`、`prototype`、`research`、`grilling`、`pr`、`wizard`、`writing-for-agents`。
+- 沒出現在 session 的 skill 清單不代表沒安裝。Codex 裝在 `~/.agents/skills/`，Claude Code 裝在 `~/.claude/plugins/cache/`。
 
-## Architecture Rules
+### 設定
 
-- Keep bundled seed content DTOs separate from SwiftData `@Model` app state.
-- Use small pure services for day keys, daily selection, review scheduling, seed loading/validation, notifications, and widget snapshots.
-- The app is the only writer of the App Group widget snapshot.
-- The widget reads a small derived snapshot, not SwiftData.
-- Notification scheduling must use Vocaby-specific request identifiers.
-- Do not add network, repository, dependency-injection, or sync abstractions in v1.
+- **Issue tracker**：GitHub Issues（`raychiutw/vocaby`），用 `gh` 操作。
+- **Triage labels**：`needs-triage`、`needs-info`、`ready-for-agent`、`ready-for-human`、`wontfix`。
 
-## GStack Context
+## 版號規則
 
-Primary plan artifact:
+格式是 `主版.次版.修訂`（`x.y.z`）。
 
-- `~/.gstack/projects/raychiutw-vocaby/ray-main-design-20260710-110304.md`
+| 遞增 | 什麼時候 |
+|---|---|
+| 主版 `x` | 舊版不能再用，或產品大改版。由擁有者決定 |
+| 次版 `y` | 新功能，或使用者明顯感覺得到的改變；修訂歸零 |
+| 修訂 `z` | 修正問題、小幅調整 |
 
-Review artifacts:
-
-- `~/.gstack/projects/raychiutw-vocaby/ray-main-eng-review-test-plan-20260710-112635.md`
-- `~/.gstack/projects/raychiutw-vocaby/tasks-eng-review-20260710-112635.jsonl`
-- `~/.gstack/projects/raychiutw-vocaby/tasks-design-review-20260710-112635.jsonl`
-
-## Testing Expectations
-
-Keep focused tests in `VocabyTests/` for:
-
-- `DayKeyService`: DST, timezone changes, backward date, missed-day streak.
-- Daily selection: level filtering, sort order, seed exhaustion, due review fill.
-- Review scheduling: correct-count ladder, wrong-answer behavior, mastered exclusion.
-- Seed validation: duplicate IDs, invalid correct option, missing fields, sort order.
-- Widget snapshot encoding and fallback state.
-- Notification scheduler identifiers and cancellation behavior.
-
-Manual or UI checks must cover:
-
-- Notification permission denied/skipped/authorized states.
-- Widget small and medium layouts.
-- Traditional Chinese and English strings at normal and accessibility Dynamic Type sizes.
-
-## Git Rules
-
-- Keep changes scoped to the current task.
-- Do not revert user changes.
-- Stage only intentional files.
-- Before commit, run `git diff --check`.
-- If the user asks `commit + push`, finish both steps and verify `git status --short --branch`.
-
-## Versioning and Releases
-
-- `1.0.0` to `1.0.1`: bug fixes, small visual changes, and App Icon updates.
-- `1.0.0` to `1.1.0`: new backward-compatible functionality.
-- Increase the major version only for breaking changes after `1.0.0`.
-- Keep `VERSION` and every app/widget `MARKETING_VERSION` equal.
-- For a formal release, update `VERSION`, `CHANGELOG.md`, and all `MARKETING_VERSION` values, then create the matching `vX.Y.Z` tag.
-- Manual TestFlight uploads keep the public version and override the build number with `GITHUB_RUN_ID`.
+- 一版有多項改動時，取最高的一級。
+- 版號只增不減，發過的不重用。
+- 只改文件或 CI、使用者不受影響時，不遞增版號。
+- 功能 PR 不改版號；發版 PR 集中改版號與 CHANGELOG。只有一個 PR 的版本可以直接在那個 PR 改。
+- `CHANGELOG.md` 寫使用者看得懂的變更。
+- 發版時一起改 `VERSION`、App 與小工具的所有 `MARKETING_VERSION`、`CHANGELOG.md`，並建立對應的 `vX.Y.Z` tag。
+- 手動上傳 TestFlight 時版號不變，build 號用 `GITHUB_RUN_ID`。

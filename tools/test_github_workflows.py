@@ -133,7 +133,7 @@ class GitHubWorkflowTests(unittest.TestCase):
         self.assertIn("## 1.1.0", changelog)
 
         instructions = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("## Versioning and Releases", instructions)
+        self.assertIn("## 版號規則", instructions)
         self.assertIn("`vX.Y.Z`", instructions)
 
     def test_export_options_upload_without_internal_only_lock(self):
