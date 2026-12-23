@@ -76,6 +76,12 @@ Manual or UI checks must cover:
 
 ## Versioning and Releases
 
+- Version format is `X.Y.Z`. The owner decides major versions, including a major product redesign.
+- When a release contains several changes, use the highest applicable level. Reset the patch number when the minor version increases.
+- Version numbers only go up. Never reuse a released version.
+- Do not bump the version for documentation-only or CI-only changes that do not affect users.
+- Feature PRs do not change the version. The release PR updates the version and `CHANGELOG.md` together. A release made of a single PR may bump the version in that PR.
+- Write `CHANGELOG.md` entries in plain language that users understand.
 - `1.0.0` to `1.0.1`: bug fixes, small visual changes, and App Icon updates.
 - `1.0.0` to `1.1.0`: new backward-compatible functionality.
 - Increase the major version only for breaking changes after `1.0.0`.
