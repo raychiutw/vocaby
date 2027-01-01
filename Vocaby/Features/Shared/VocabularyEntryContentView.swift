@@ -2,16 +2,34 @@ import AVFAudio
 import SwiftUI
 
 enum PronunciationSpeaker {
+    /// 選語音的結果；`index` 對應傳入 `chooseVoice` 的語系清單位置。
+    enum VoiceChoice: Equatable {
+        case installed(index: Int)
+        case systemDefault(language: String)
+    }
+
+    /// 只看語系清單決定用哪個語音，不呼叫系統語音服務（模擬器冷啟動要一百秒以上）。
+    static func chooseVoice(fromLanguages languages: [String], speechLocale: String) -> VoiceChoice {
+        let englishIndices = languages.indices.filter { languages[$0].hasPrefix("en") }
+        let index = englishIndices.first { languages[$0] == speechLocale } ?? englishIndices.first
+        return index.map { .installed(index: $0) } ?? .systemDefault(language: "en-US")
+    }
+
     static func makeUtterance(
         expression: String,
         pronunciation: VocabularyPronunciation,
         availableVoices: [AVSpeechSynthesisVoice] = AVSpeechSynthesisVoice.speechVoices()
     ) -> AVSpeechUtterance {
         let utterance = AVSpeechUtterance(string: expression)
-        let englishVoices = availableVoices.filter { $0.language.hasPrefix("en") }
-        utterance.voice = englishVoices.first { $0.language == pronunciation.speechLocale }
-            ?? englishVoices.first
-            ?? AVSpeechSynthesisVoice(language: "en-US")
+        switch chooseVoice(
+            fromLanguages: availableVoices.map(\.language),
+            speechLocale: pronunciation.speechLocale
+        ) {
+        case .installed(let index):
+            utterance.voice = availableVoices[index]
+        case .systemDefault(let language):
+            utterance.voice = AVSpeechSynthesisVoice(language: language)
+        }
         return utterance
     }
 }

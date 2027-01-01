@@ -2,7 +2,52 @@ import AVFAudio
 import XCTest
 @testable import Vocaby
 
+/// 只有語系的假語音，讓測試不必喚醒模擬器的語音服務。
+private final class StubVoice: AVSpeechSynthesisVoice, @unchecked Sendable {
+    private let stubLanguage: String
+
+    init(language: String) {
+        stubLanguage = language
+        super.init()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    override var language: String { stubLanguage }
+}
+
 final class VocabularySeedValidationTests: XCTestCase {
+    func testVoiceChoicePrefersRequestedLocaleOverEarlierEnglishVoice() {
+        XCTAssertEqual(
+            PronunciationSpeaker.chooseVoice(fromLanguages: ["en-GB", "en-US", "en-AU"], speechLocale: "en-US"),
+            .installed(index: 1)
+        )
+    }
+
+    func testVoiceChoiceFallsBackToFirstEnglishVoiceWhenRequestedLocaleIsMissing() {
+        XCTAssertEqual(
+            PronunciationSpeaker.chooseVoice(fromLanguages: ["ja-JP", "zh-TW", "en-GB", "en-AU"], speechLocale: "en-US"),
+            .installed(index: 2)
+        )
+    }
+
+    func testVoiceChoiceUsesSystemAmericanEnglishWhenNoEnglishVoiceIsInstalled() {
+        for languages in [[], ["ja-JP", "zh-TW"]] {
+            XCTAssertEqual(
+                PronunciationSpeaker.chooseVoice(fromLanguages: languages, speechLocale: "en-GB"),
+                .systemDefault(language: "en-US")
+            )
+        }
+    }
+
+    func testVoiceChoiceNeverPicksNonEnglishVoiceEvenWhenLocaleMatches() {
+        XCTAssertEqual(
+            PronunciationSpeaker.chooseVoice(fromLanguages: ["ja-JP", "en-GB"], speechLocale: "ja-JP"),
+            .installed(index: 1)
+        )
+    }
+
     func testPronunciationUtteranceUsesNaturalTextSpeechAndRequestedInstalledLocale() {
         let pronunciation = VocabularyPronunciation(
             id: "lead-us-1",
@@ -10,7 +55,7 @@ final class VocabularySeedValidationTests: XCTestCase {
             speechLocale: "en-US",
             region: "US"
         )
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
+        let voices = ["ja-JP", "en-GB", "en-US"].map(StubVoice.init)
         let utterance = PronunciationSpeaker.makeUtterance(
             expression: "lead",
             pronunciation: pronunciation,
@@ -18,7 +63,7 @@ final class VocabularySeedValidationTests: XCTestCase {
         )
 
         XCTAssertEqual(utterance.speechString, "lead")
-        XCTAssertTrue(utterance.voice?.language.hasPrefix("en") == true)
+        XCTAssertIdentical(utterance.voice, voices[2])
         let key = NSAttributedString.Key(AVSpeechSynthesisIPANotationAttribute)
         XCTAssertNil(utterance.attributedSpeechString.attribute(key, at: 0, effectiveRange: nil))
     }
@@ -30,7 +75,7 @@ final class VocabularySeedValidationTests: XCTestCase {
             speechLocale: "en-US",
             region: "US"
         )
-        let voices = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
+        let voices = [StubVoice(language: "en-US")]
         let utterance = PronunciationSpeaker.makeUtterance(
             expression: "give me a call",
             pronunciation: pronunciation,
