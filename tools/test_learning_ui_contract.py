@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+import re
 import unittest
 
 
@@ -19,6 +21,20 @@ class LearningUIContractTests(unittest.TestCase):
         ):
             with self.subTest(relative=relative):
                 self.assertNotIn("LabeledContent(", self.source(relative))
+
+    def test_every_localized_message_has_a_translation(self):
+        catalog = json.loads(self.source("Vocaby/Resources/Localizable.xcstrings"))
+        for path in sorted((ROOT / "Vocaby").rglob("*.swift")):
+            keys = re.findall(
+                r'String\(localized: "([^"\\]+)"', path.read_text(encoding="utf-8")
+            )
+            for key in keys:
+                with self.subTest(file=path.name, key=key):
+                    self.assertIn(key, catalog["strings"])
+
+    def test_library_does_not_look_empty_when_loading_fails(self):
+        source = self.source("Vocaby/Features/Library/LibraryView.swift")
+        self.assertIn("} else if statusMessage == nil {", source)
 
     def test_settings_entry_uses_settings_semantics(self):
         source = self.source("Vocaby/Features/Shared/LearningChrome.swift")

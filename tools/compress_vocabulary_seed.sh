@@ -18,6 +18,8 @@ trap 'rm -f "$archive" "$checksum"' EXIT
 # 出貨前先解回來比對,壓壞就讓建置失敗,不要等到使用者手機上才發現。
 /usr/bin/compression_tool -decode -a lzfse -i "$archive" | /usr/bin/cmp - "$source_file" \
   || { echo "error: 詞庫壓縮後無法還原成原檔" >&2; exit 1; }
-/usr/bin/shasum -a 256 "$source_file" | /usr/bin/cut -d ' ' -f 1 > "$checksum"
+# 不用 pipe:sh 沒有 pipefail,shasum 失敗會寫出空的雜湊。
+digest=$(/usr/bin/shasum -a 256 "$source_file")
+printf '%s\n' "${digest%% *}" > "$checksum"
 
 trap - EXIT

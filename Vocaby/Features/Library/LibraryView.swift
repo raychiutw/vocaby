@@ -105,11 +105,7 @@ struct LibraryView: View {
             .pickerStyle(.segmented)
             .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
 
-            if libraryItems.isEmpty {
-                Section {
-                    ContentUnavailableView(emptyMessageKey, systemImage: "books.vertical")
-                }
-            } else {
+            if !libraryItems.isEmpty {
                 Section {
                     ForEach(libraryItems) { item in
                         NavigationLink {
@@ -123,6 +119,10 @@ struct LibraryView: View {
                             LibraryRowView(item: item)
                         }
                     }
+                }
+            } else if statusMessage == nil {
+                Section {
+                    ContentUnavailableView(emptyMessageKey, systemImage: "books.vertical")
                 }
             }
 

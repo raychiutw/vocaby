@@ -12,6 +12,7 @@
     "achievement.save10" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Save 10" } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "收藏 10 個" } } } },
     "achievement.perfect" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Perfect practice" } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "滿分練習" } } } },
     "achievement.day50" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "50 in one day" } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "單日完成 50 個" } } } },
+    "practice.load.error" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "The built-in vocabulary could not be loaded." } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法載入內建詞庫。" } } } },
     "practice.load.error.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Practice unavailable" } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "無法開始練習" } } } },
     "home.tab.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Home" } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "首頁" } } } },
     "learn.tab.title" : { "localizations" : { "en" : { "stringUnit" : { "state" : "translated", "value" : "Learn" } }, "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "學習" } } } },
