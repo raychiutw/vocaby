@@ -17,11 +17,12 @@ class GitHubWorkflowTests(unittest.TestCase):
         self.assertIn("push:", workflow)
         self.assertIn("branches: [main]", workflow)
         self.assertIn("permissions:\n  contents: read", workflow)
-        self.assertIn("runs-on: macos-26", workflow)
+        self.assertIn("runs-on: xcode-27", workflow)
         self.assertIn(
-            "/Applications/Xcode_26.6.app/Contents/Developer",
+            "DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer",
             workflow,
         )
+        self.assertIn("'platform=iOS Simulator,name=iPhone 17,OS=latest'", workflow)
         self.assertRegex(workflow, r"actions/checkout@[0-9a-f]{40}")
         self.assertIn("CODE_SIGNING_ALLOWED=NO", workflow)
         self.assertIn(
@@ -36,13 +37,16 @@ class GitHubWorkflowTests(unittest.TestCase):
 
         workflow = path.read_text(encoding="utf-8")
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertIn("default: macos-26", workflow)
+        self.assertIn("default: xcode-27", workflow)
+        self.assertIn("- xcode-27\n", workflow)
         self.assertIn("- vocaby-testflight", workflow)
         self.assertEqual(workflow.count("runs-on: ${{ inputs.runner }}"), 2)
         self.assertIn(
-            "inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer'",
+            "inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer'"
+            " || '/Applications/Xcode_27.2.app/Contents/Developer'",
             workflow,
         )
+        self.assertIn("'platform=iOS Simulator,name=iPhone 17,OS=latest'", workflow)
         self.assertNotRegex(workflow, r"(?m)^  (push|pull_request):")
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
         self.assertIn("permissions:\n  contents: read", workflow)
