@@ -9,8 +9,10 @@ advice.
 
 ## Product Boundary
 
-- The SwiftUI app reads only `Vocaby/Resources/VocabularySeed.json` and
-  the bundled `ThirdPartyNotices.txt`.
+- `Vocaby/Resources/VocabularySeed.json` is the only vocabulary source. Each
+  build compresses it with `tools/compress_vocabulary_seed.sh`; the app bundles
+  only `VocabularySeed.json.lzfse`, its `.sha256`, and `ThirdPartyNotices.txt`.
+  The generated files are never committed.
 - The app has no runtime vocabulary download, account, sign-in, credential, API
   key, backend, iCloud, or sync path.
 - Maintainers obtain and process sources locally. New content reaches users only
@@ -93,7 +95,10 @@ raw snapshot -> source adapter -> canonical candidate JSONL
               shared rights/provenance/notices/promotion gates
                                    |
                                    v
-              bundled VocabularySeed.json + ThirdPartyNotices.txt
+              VocabularySeed.json + ThirdPartyNotices.txt
+                                   |
+                                   v
+              build: VocabularySeed.json.lzfse + .sha256 in the App
 ```
 
 Adapters may parse CSV, TSV, dict, XLSX ZIP, JSON ZIP, gzip, bzip2, TEI TAR,
