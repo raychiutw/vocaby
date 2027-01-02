@@ -20,7 +20,7 @@
 		00000000000000000000040A /* PersistenceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000030A /* PersistenceModels.swift */; };
 		00000000000000000000040B /* DayKeyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000030B /* DayKeyService.swift */; };
 		00000000000000000000040C /* SeedLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000030C /* SeedLoader.swift */; };
-		00000000000000000000040D /* VocabularySeed.json in Resources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000030D /* VocabularySeed.json */; };
+		7C5E1A90D24B4F0E8A61B3F2 /* SeedLoaderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C5E1A90D24B4F0E8A61B3F1 /* SeedLoaderTests.swift */; };
 		00000000000000000000040E /* ProgressPersistenceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000030E /* ProgressPersistenceService.swift */; };
 		00000000000000000000040F /* DailySelectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00000000000000000000030F /* DailySelectionService.swift */; };
 		000000000000000000000410 /* ReviewScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000000310 /* ReviewScheduler.swift */; };
@@ -151,6 +151,7 @@
 		00000000000000000000031F /* LearningChrome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LearningChrome.swift; sourceTree = "<group>"; };
 		000000000000000000000320 /* DayKeyServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayKeyServiceTests.swift; sourceTree = "<group>"; };
 		000000000000000000000321 /* VocabularySeedValidationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VocabularySeedValidationTests.swift; sourceTree = "<group>"; };
+		7C5E1A90D24B4F0E8A61B3F1 /* SeedLoaderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeedLoaderTests.swift; sourceTree = "<group>"; };
 		000000000000000000000322 /* PersistenceGuardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PersistenceGuardTests.swift; sourceTree = "<group>"; };
 		000000000000000000000323 /* DailySelectionServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailySelectionServiceTests.swift; sourceTree = "<group>"; };
 		000000000000000000000324 /* ReviewSchedulerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewSchedulerTests.swift; sourceTree = "<group>"; };
@@ -411,6 +412,7 @@
 			children = (
 				000000000000000000000320 /* DayKeyServiceTests.swift */,
 				000000000000000000000321 /* VocabularySeedValidationTests.swift */,
+				7C5E1A90D24B4F0E8A61B3F1 /* SeedLoaderTests.swift */,
 				000000000000000000000322 /* PersistenceGuardTests.swift */,
 				000000000000000000000323 /* DailySelectionServiceTests.swift */,
 				000000000000000000000324 /* ReviewSchedulerTests.swift */,
@@ -494,6 +496,7 @@
 				000000000000000000000120 /* Sources */,
 				000000000000000000000122 /* Frameworks */,
 				000000000000000000000121 /* Resources */,
+				7C5E1A90D24B4F0E8A61B3F3 /* Compress Vocabulary Seed */,
 				000000000000000000000123 /* Embed App Extensions */,
 			);
 			buildRules = (
@@ -619,7 +622,6 @@
 			files = (
 				000000000000000000000407 /* Assets.xcassets in Resources */,
 				000000000000000000000408 /* Localizable.xcstrings in Resources */,
-				00000000000000000000040D /* VocabularySeed.json in Resources */,
 				00000000000000000000041A /* ThirdPartyNotices.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -647,6 +649,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		7C5E1A90D24B4F0E8A61B3F3 /* Compress Vocabulary Seed */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/tools/compress_vocabulary_seed.sh",
+				"$(SRCROOT)/Vocaby/Resources/VocabularySeed.json",
+			);
+			name = "Compress Vocabulary Seed";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/VocabularySeed.json.lzfse",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/VocabularySeed.json.sha256",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "exec /bin/sh \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_OUTPUT_FILE_0\" \"$SCRIPT_OUTPUT_FILE_1\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		000000000000000000000120 /* Sources */ = {
@@ -699,6 +722,7 @@
 			files = (
 				000000000000000000000420 /* DayKeyServiceTests.swift in Sources */,
 				000000000000000000000421 /* VocabularySeedValidationTests.swift in Sources */,
+				7C5E1A90D24B4F0E8A61B3F2 /* SeedLoaderTests.swift in Sources */,
 				000000000000000000000422 /* PersistenceGuardTests.swift in Sources */,
 				000000000000000000000423 /* DailySelectionServiceTests.swift in Sources */,
 				000000000000000000000424 /* ReviewSchedulerTests.swift in Sources */,

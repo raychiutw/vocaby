@@ -1,7 +1,9 @@
+import CryptoKit
 import Foundation
 
 enum SeedLoaderError: Error, Equatable {
     case missingResource
+    case corruptedResource
 }
 
 enum SeedValidationError: Error, Equatable {
@@ -20,15 +22,31 @@ struct SeedLoader {
         self.bundle = bundle
     }
 
+    /// App 內只有建置時產生的 LZFSE 壓縮檔與原檔的 SHA-256(見 tools/compress_vocabulary_seed.sh)。
+    /// 缺檔、解不開或內容對不上都丟錯,由畫面顯示載入失敗,不會變成空詞庫。
     func loadBundledSeed() throws -> [VocabularySeedItem] {
-        guard let url = bundle.url(forResource: "VocabularySeed", withExtension: "json") else {
+        let items = try JSONDecoder().decode([VocabularySeedItem].self, from: bundledSeedData())
+        try SeedValidator.validate(items)
+        return items
+    }
+
+    /// 解壓並驗證過的詞庫 JSON,與 repo 的 VocabularySeed.json 逐位元相同。
+    func bundledSeedData() throws -> Data {
+        guard let archiveURL = bundle.url(forResource: "VocabularySeed.json", withExtension: "lzfse"),
+              let checksumURL = bundle.url(forResource: "VocabularySeed.json", withExtension: "sha256") else {
             throw SeedLoaderError.missingResource
         }
 
-        let data = try Data(contentsOf: url)
-        let items = try JSONDecoder().decode([VocabularySeedItem].self, from: data)
-        try SeedValidator.validate(items)
-        return items
+        let archive = try Data(contentsOf: archiveURL, options: .mappedIfSafe)
+        let expectedChecksum = try String(contentsOf: checksumURL, encoding: .utf8)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard let data = try? (archive as NSData).decompressed(using: .lzfse) as Data,
+              // LZFSE 沒有校驗碼:少數損壞解得開、也還是合法 JSON,要靠雜湊才抓得到。
+              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined() == expectedChecksum else {
+            throw SeedLoaderError.corruptedResource
+        }
+        return data
     }
 
     static let sampleItems: [VocabularySeedItem] = [
