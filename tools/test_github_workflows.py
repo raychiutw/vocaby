@@ -69,6 +69,19 @@ class GitHubWorkflowTests(unittest.TestCase):
         self.assertNotIn("set -x", workflow)
         self.assertIn("brew install opencc", workflow)
 
+    def test_swift_tests_do_not_spawn_parallel_simulator_clones(self):
+        # 目前測試全跑在 Clone 1；推測 CI 收尾在等分不到測試的 Clone 2，故關閉平行測試。
+        for name in ("ci.yml", "testflight.yml"):
+            with self.subTest(workflow=name):
+                workflow = (ROOT / ".github/workflows" / name).read_text(encoding="utf-8")
+                commands = [
+                    command
+                    for command in workflow.replace("\\\n", " ").splitlines()
+                    if command.split()[:2] == ["xcodebuild", "test"]
+                ]
+                self.assertEqual(len(commands), 1)
+                self.assertIn("-parallel-testing-enabled NO", commands[0])
+
     def test_testflight_status_checker_is_valid_ruby(self):
         script = ROOT / "tools/wait_for_testflight.rb"
         self.assertTrue(script.is_file(), "TestFlight status checker is missing")
