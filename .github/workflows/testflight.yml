@@ -6,10 +6,10 @@ on:
       runner:
         description: Runner used for this release
         required: true
-        default: macos-26
+        default: xcode-27
         type: choice
         options:
-          - macos-26
+          - xcode-27
           - vocaby-testflight
 
 permissions:
@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  DEVELOPER_DIR: ${{ inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_26.6.app/Contents/Developer' }}
+  DEVELOPER_DIR: ${{ inputs.runner == 'vocaby-testflight' && '/Applications/Xcode.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
 
 jobs:
   test:
@@ -28,7 +28,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Run Swift tests
         run: |
@@ -37,7 +37,7 @@ jobs:
           xcodebuild test \
             -project Vocaby.xcodeproj \
             -scheme Vocaby \
-            -destination 'platform=iOS Simulator,name=iPhone 17 Pro,OS=latest' \
+            -destination 'platform=iOS Simulator,name=iPhone 17,OS=latest' \
             -derivedDataPath "$RUNNER_TEMP/DerivedData" \
             CODE_SIGNING_ALLOWED=NO
 
@@ -60,7 +60,7 @@ jobs:
       ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
     steps:
       - name: Check out repository
-        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Archive and upload to TestFlight
         run: |

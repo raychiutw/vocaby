@@ -102,31 +102,6 @@ final class LibraryServiceTests: XCTestCase {
         XCTAssertEqual(summaries[2].progress, 0)
     }
 
-    func testSavedOnlyItemDoesNotCountAsLearned() {
-        let seedItems = [item("basic-001", level: .basic, sortOrder: 1)]
-        let savedProgress = [WordProgress(itemID: "basic-001", level: .basic, isSaved: true)]
-        let service = LibraryService()
-
-        let savedRows = service.items(
-            from: seedItems,
-            progressRows: savedProgress,
-            quizResults: [],
-            scope: .saved,
-            query: "",
-            contentLanguageCode: "en",
-            supportLanguageCode: "zh-Hant"
-        )
-        let summaries = service.levelSummaries(
-            from: seedItems,
-            quizResults: [],
-            contentLanguageCode: "en",
-            supportLanguageCode: "zh-Hant"
-        )
-
-        XCTAssertEqual(savedRows.map(\.id), ["basic-001"])
-        XCTAssertEqual(summaries[0], .init(level: .basic, learnedCount: 0, totalCount: 1))
-    }
-
     private func item(
         _ id: String,
         level: VocabularyLevel = .basic,

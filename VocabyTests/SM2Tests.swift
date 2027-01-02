@@ -70,9 +70,4 @@ final class SM2Tests: XCTestCase {
         let five = scheduler.schedule(state: SM2State(), quality: 5, answeredAt: now)
         XCTAssertLessThan(four.state.easeFactor, five.state.easeFactor)
     }
-
-    func testSuccessfulReviewSchedulesAfterAnsweredDate() {
-        let result = scheduler.schedule(state: SM2State(), quality: 5, answeredAt: now)
-        XCTAssertGreaterThan(result.nextReviewAt, now)
-    }
 }

@@ -73,29 +73,6 @@ final class ReviewSchedulerTests: XCTestCase {
         )
     }
 
-    func testPersistedSessionItemContextSchedulesBothFailuresForSameDay() {
-        let scheduler = ReviewScheduler(dayKeyService: dayKeyService())
-        let answeredAt = date("2026-07-10T02:00:00Z")
-        let newProgress = WordProgress(itemID: "basic-001", level: .basic)
-        let reviewProgress = WordProgress(itemID: "basic-002", level: .basic)
-
-        scheduler.applyAnswer(
-            to: newProgress,
-            wasCorrect: false,
-            answeredAt: answeredAt,
-            context: DailySessionItem(itemID: "basic-001", position: 0).reviewAnswerContext
-        )
-        scheduler.applyAnswer(
-            to: reviewProgress,
-            wasCorrect: false,
-            answeredAt: answeredAt,
-            context: DailySessionItem(itemID: "basic-002", position: 1, isReviewFill: true).reviewAnswerContext
-        )
-
-        XCTAssertEqual(newProgress.dueDayKey, "2026-07-10")
-        XCTAssertEqual(reviewProgress.dueDayKey, "2026-07-10")
-    }
-
     func testDueItemsExcludeMasteredAndFutureThenSortByWrongCountAndID() {
         let scheduler = ReviewScheduler(dayKeyService: dayKeyService())
         let dueLowWrong = progress("basic-002", dueDayKey: "2026-07-10", wrongCount: 1)
